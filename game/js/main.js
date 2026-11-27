@@ -239,7 +239,9 @@ window.GR = window.GR || {};
       c.style.width = '1280px';
       c.style.height = '720px';
     }
-    glCanvas.width = 1280; glCanvas.height = 720;
+    glCanvas.width = 2560; glCanvas.height = 1440;
+    canvas.width = 2560; canvas.height = 1440;
+    ctx.setTransform(2560 / GR.W, 0, 0, 1440 / GR.H, 0, 0);
     setupJudgeScreenshotScene(shot);
     drawTurkeyEscapeFrame();
     return;

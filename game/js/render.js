@@ -13,6 +13,12 @@ GR.drawGlowingOvenWithHeatZone3D = function (hz, time) {
   GR.box(x, 39, z, 118, 78, 86, [0.30, 0.30, 0.34], 0, 0, GR.tex.metal, 0.7);
   GR.box(x, 83, z, 126, 10, 94, [0.22, 0.22, 0.26], 0, 0, GR.tex.metal, 0.7);
   GR.box(x, 38, z + 44, 82, 48, 4, [1.0, 0.40 + pulse * 0.22, 0.07], 0, 1.9 + pulse * 0.8);
+  for (let i = -2; i <= 2; i++) {
+    const flame = 13 + Math.sin(time * 7 + i * 1.7) * 3.5;
+    GR.drawGeo(GR.geo.cone, GR.mModel(x + i * 15, 25 + flame * 0.32, z + 47, 0, 10, flame, 5), [1.0, 0.55 + pulse * 0.18, 0.10], 2.2);
+    GR.sph(x + i * 15, 20, z + 47, 7, 4, 3, [1.0, 0.78, 0.22]);
+  }
+  GR.box(x - 18, 43, z + 47, 34, 3, 2, [1.0, 0.96, 0.78], 0, 0.5, GR.tex.metal, 1.4);
   GR.box(x, 63, z + 46, 88, 5, 4, [0.16, 0.16, 0.20], 0, 0, GR.tex.metal, 0.8);
   GR.box(x, 13, z + 46, 88, 5, 4, [0.16, 0.16, 0.20], 0, 0, GR.tex.metal, 0.8);
   GR.box(x - 42, 38, z + 46, 5, 54, 4, [0.16, 0.16, 0.20], 0, 0, GR.tex.metal, 0.8);
@@ -94,41 +100,52 @@ GR.initGL = function (canvas) {
     'uniform float uAlpha; uniform float uSoft;',
     'varying vec3 vNor; varying vec3 vWorld; varying vec3 vLocal;',
     'float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+    'float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);',
+    ' return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }',
     'void main(){',
     ' vec3 col = uColor;',
     ' vec3 N0 = normalize(vNor);',
     ' if (uUseTex > 0.5) {',
     '   vec2 uv = abs(N0.y) > 0.6 ? vWorld.xz : (abs(N0.x) > abs(N0.z) ? vWorld.zy : vWorld.xy);',
-    '   col *= texture2D(uTex, uv * 0.012).rgb * 1.7;',
+    '   vec3 texA = texture2D(uTex, uv * 0.012).rgb;',
+    '   vec3 texB = texture2D(uTex, uv * 0.049 + vec2(0.37, 0.19)).rgb;',
+    '   float grain = 0.86 + 0.28 * noise(uv * 0.55);',
+    '   col *= mix(texA * 1.62, texB * 1.88, 0.34) * grain;',
     ' }',
     ' if (uGround > -0.5) {',
     '   vec2 p = vWorld.xz;',
-    '   if (uGround < 0.5) { col = mix(vec3(0.42,0.48,0.18), vec3(0.55,0.55,0.22), hash(floor(p/14.0)));',
-    '     float path = 1.0 - smoothstep(20.0, 46.0, abs(p.y - 30.0 + sin(p.x*0.01)*14.0));',
-    '     col = mix(col, vec3(0.62,0.45,0.24), path*0.85);',
-    '     col *= 0.92 + 0.16*hash(floor(p/5.0)); }',
-    '   else if (uGround < 1.5) { float plank = step(0.12, fract(p.y/26.0));',
-    '     col = mix(vec3(0.30,0.18,0.08), vec3(0.48,0.30,0.14), plank) * (0.9+0.2*hash(floor(p/9.0))); }',
+    '   if (uGround < 0.5) { col = mix(vec3(0.40,0.47,0.16), vec3(0.57,0.57,0.21), noise(p*0.045));',
+    '     float path = 1.0 - smoothstep(18.0, 46.0, abs(p.y - 30.0 + sin(p.x*0.01)*14.0));',
+    '     col = mix(col, vec3(0.64,0.46,0.24), path*0.86);',
+    '     col *= 0.88 + 0.24*noise(p*0.35);',
+    '     col += vec3(0.16,0.08,0.01) * step(0.86, hash(floor(p/7.0))); }',
+    '   else if (uGround < 1.5) { float plank = step(0.10, fract(p.y/26.0));',
+    '     float seam = smoothstep(0.0, 0.035, min(fract(p.y/26.0), 1.0-fract(p.y/26.0)));',
+    '     col = mix(vec3(0.28,0.16,0.07), vec3(0.50,0.31,0.14), plank) * (0.86+0.28*noise(p*0.22)) * mix(0.45,1.0,seam); }',
     '   else if (uGround < 2.5) { vec2 c = floor(p/28.0); float chk = mod(c.x+c.y, 2.0);',
-    '     col = mix(vec3(0.92,0.89,0.80), vec3(0.05,0.045,0.04), chk);',
-    '     col *= 0.94 + 0.10*hash(c);',
+    '     col = mix(vec3(0.95,0.91,0.81), vec3(0.045,0.04,0.035), chk);',
+    '     col *= 0.93 + 0.12*hash(c) + 0.05*noise(p*0.6);',
     '     vec2 f = fract(p/28.0); float g = min(min(f.x, 1.0-f.x), min(f.y, 1.0-f.y));',
-    '     col *= mix(0.52, 1.0, smoothstep(0.0, 0.05, g)); }',
-    '   else { col = mix(vec3(0.30,0.34,0.13), vec3(0.45,0.40,0.16), hash(floor(p/16.0)));',
-    '     float dap = hash(floor(p/38.0)); col += vec3(0.20,0.16,0.04)*step(0.72,dap); }',
+    '     col *= mix(0.42, 1.0, smoothstep(0.0, 0.055, g));',
+    '     col += vec3(0.10,0.09,0.06) * smoothstep(0.42, 0.5, g) * (1.0-chk); }',
+    '   else { col = mix(vec3(0.29,0.34,0.12), vec3(0.47,0.41,0.16), noise(p*0.05));',
+    '     float dap = noise(p*0.028); col += vec3(0.22,0.17,0.04)*smoothstep(0.62,0.9,dap);',
+    '     col *= 0.90 + 0.20*noise(p*0.4); }',
     ' }',
     ' vec3 L = normalize(vec3(-0.45, 0.85, 0.35));',
     ' float dif = max(dot(N0,L), 0.0);',
-    ' vec3 skyAmb = mix(vec3(0.30,0.24,0.16), vec3(0.55,0.52,0.42), N0.y*0.5+0.5);',
+    ' float wrap = pow(max(dot(N0,L)*0.5+0.5, 0.0), 1.6);',
+    ' vec3 skyAmb = mix(vec3(0.27,0.21,0.14), vec3(0.58,0.54,0.43), N0.y*0.5+0.5);',
     ' vec3 V = normalize(uCam - vWorld);',
-    ' float spec = pow(max(dot(reflect(-L, N0), V), 0.0), 42.0) * uSpec;',
-    ' vec3 lit = col * (skyAmb + 0.85*dif) * vec3(1.08,0.99,0.87) + col * uEmissive + vec3(1.0,0.95,0.85)*spec;',
+    ' float spec = pow(max(dot(reflect(-L, N0), V), 0.0), 68.0) * uSpec;',
+    ' float rim = pow(1.0 - max(dot(N0,V), 0.0), 3.0) * 0.16;',
+    ' vec3 lit = col * (skyAmb + 0.62*dif + 0.38*wrap) * vec3(1.09,0.99,0.86) + col * uEmissive + vec3(1.0,0.95,0.85)*spec + vec3(1.0,0.72,0.38)*rim;',
     ' float d = length(uCam - vWorld);',
-    ' float fog = smoothstep(520.0, 1150.0, d);',
-    ' lit = mix(lit, vec3(0.98,0.72,0.42), fog*0.55);',
-    ' lit = pow(lit, vec3(0.92)) * vec3(1.05,1.0,0.94);',
+    ' float fog = smoothstep(540.0, 1180.0, d);',
+    ' lit = mix(lit, vec3(0.98,0.72,0.42), fog*0.50);',
+    ' lit = pow(max(lit, vec3(0.0)), vec3(0.90)) * vec3(1.06,1.0,0.93);',
     ' float alpha = uAlpha;',
-    ' if (uSoft > 0.5) alpha *= 1.0 - smoothstep(0.12, 0.5, length(vLocal.xz));',
+    ' if (uSoft > 0.5) alpha *= 1.0 - smoothstep(0.10, 0.5, length(vLocal.xz));',
     ' gl_FragColor = vec4(lit, alpha); }'
   ].join('\n');
   function sh(type, src) {
@@ -157,8 +174,8 @@ GR.initGL = function (canvas) {
     metal: GR.makeTexture(gl, GR.paintMetal)
   };
   GR.geo = {
-    box: GR.makeBox(gl), sphere: GR.makeSphere(gl, 12, 9),
-    cyl: GR.makeCyl(gl, 12, 1, 1), cone: GR.makeCyl(gl, 12, 0.02, 1),
+    box: GR.makeBox(gl), sphere: GR.makeSphere(gl, 26, 18),
+    cyl: GR.makeCyl(gl, 22, 1, 1), cone: GR.makeCyl(gl, 22, 0.02, 1),
     quad: GR.makeQuad(gl)
   };
   gl.enable(gl.DEPTH_TEST);
@@ -265,8 +282,8 @@ GR.mModel = function (x, y, z, ry, sx, sy, sz, rx, rz) {
   return m;
 };
 GR.makeTexture = function (gl, painter) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  painter(c.getContext('2d'), 256);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  painter(c.getContext('2d'), 512);
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -274,55 +291,75 @@ GR.makeTexture = function (gl, painter) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   gl.generateMipmap(gl.TEXTURE_2D);
   return t;
 };
 GR.paintWood = function (g, s) {
   g.fillStyle = '#8a5a30'; g.fillRect(0, 0, s, s);
   const rnd = GR.makeSeededSceneRandom(31);
-  for (let i = 0; i < 90; i++) {
-    g.strokeStyle = 'rgba(' + (60 + rnd() * 60 | 0) + ',' + (34 + rnd() * 30 | 0) + ',12,' + (0.25 + rnd() * 0.4) + ')';
-    g.lineWidth = 1 + rnd() * 3;
+  for (let i = 0; i < 240; i++) {
+    g.strokeStyle = 'rgba(' + (54 + rnd() * 76 | 0) + ',' + (30 + rnd() * 38 | 0) + ',11,' + (0.18 + rnd() * 0.42) + ')';
+    g.lineWidth = 0.7 + rnd() * 2.6;
     const y = rnd() * s;
-    g.beginPath(); g.moveTo(0, y);
-    g.bezierCurveTo(s * 0.3, y + rnd() * 8 - 4, s * 0.7, y + rnd() * 8 - 4, s, y);
+    g.beginPath(); g.moveTo(-8, y);
+    g.bezierCurveTo(s * 0.28, y + rnd() * 12 - 6, s * 0.72, y + rnd() * 12 - 6, s + 8, y + rnd() * 6 - 3);
     g.stroke();
   }
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 18; i++) {
     const x = rnd() * s, y = rnd() * s;
-    g.strokeStyle = 'rgba(52,30,10,0.55)'; g.lineWidth = 2;
-    g.beginPath(); g.ellipse(x, y, 6 + rnd() * 6, 3 + rnd() * 3, 0, 0, Math.PI * 2); g.stroke();
+    for (let r = 3; r > 0; r--) {
+      g.strokeStyle = 'rgba(52,30,10,' + (0.22 + r * 0.12) + ')'; g.lineWidth = 1.4;
+      g.beginPath(); g.ellipse(x, y, (5 + rnd() * 7) * r, (2.6 + rnd() * 3) * r, 0.2, 0, Math.PI * 2); g.stroke();
+    }
+  }
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = 'rgba(255,214,150,' + (0.03 + rnd() * 0.08) + ')';
+    g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 5, 1);
   }
 };
 GR.paintGrass = function (g, s) {
   g.fillStyle = '#6f7d2e'; g.fillRect(0, 0, s, s);
   const rnd = GR.makeSeededSceneRandom(47);
-  for (let i = 0; i < 2600; i++) {
-    g.fillStyle = 'rgba(' + (90 + rnd() * 90 | 0) + ',' + (105 + rnd() * 70 | 0) + ',30,' + (0.3 + rnd() * 0.5) + ')';
-    g.fillRect(rnd() * s, rnd() * s, 2, 3 + rnd() * 5);
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = 'rgba(' + (82 + rnd() * 104 | 0) + ',' + (100 + rnd() * 82 | 0) + ',28,' + (0.24 + rnd() * 0.55) + ')';
+    g.fillRect(rnd() * s, rnd() * s, 1.4, 3 + rnd() * 7);
   }
-  for (let i = 0; i < 130; i++) {
-    g.fillStyle = 'rgba(217,123,47,' + (0.25 + rnd() * 0.4) + ')';
-    g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 3 + rnd() * 3, 1.6, rnd() * 3, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 420; i++) {
+    g.fillStyle = 'rgba(217,123,47,' + (0.20 + rnd() * 0.42) + ')';
+    g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 2.4 + rnd() * 3.6, 1.2 + rnd() * 1.2, rnd() * 3, 0, Math.PI * 2); g.fill();
   }
 };
 GR.paintBrick = function (g, s) {
   g.fillStyle = '#cbb59a'; g.fillRect(0, 0, s, s);
-  const rnd = GR.makeSeededSceneRandom(59), bw = 42, bh = 20;
+  const rnd = GR.makeSeededSceneRandom(59), bw = 84, bh = 40;
   for (let row = 0; row * bh < s; row++) {
     const off = (row % 2) * bw / 2;
     for (let col = -1; col * bw < s + bw; col++) {
-      g.fillStyle = 'rgb(' + (150 + rnd() * 45 | 0) + ',' + (64 + rnd() * 22 | 0) + ',' + (44 + rnd() * 16 | 0) + ')';
-      g.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+      const x = col * bw + off + 3, y = row * bh + 3;
+      g.fillStyle = 'rgb(' + (148 + rnd() * 52 | 0) + ',' + (62 + rnd() * 26 | 0) + ',' + (42 + rnd() * 18 | 0) + ')';
+      g.fillRect(x, y, bw - 6, bh - 6);
+      g.fillStyle = 'rgba(255,225,190,0.20)'; g.fillRect(x, y, bw - 6, 3);
+      g.fillStyle = 'rgba(70,28,16,0.24)'; g.fillRect(x, y + bh - 9, bw - 6, 3);
+      for (let i = 0; i < 18; i++) {
+        g.fillStyle = 'rgba(80,34,20,' + (0.05 + rnd() * 0.12) + ')';
+        g.fillRect(x + rnd() * (bw - 8), y + rnd() * (bh - 8), 1 + rnd() * 3, 1);
+      }
     }
   }
 };
 GR.paintMetal = function (g, s) {
   g.fillStyle = '#9aa2ad'; g.fillRect(0, 0, s, s);
   const rnd = GR.makeSeededSceneRandom(71);
-  for (let i = 0; i < 500; i++) {
-    g.fillStyle = 'rgba(' + (120 + rnd() * 90 | 0) + ',' + (128 + rnd() * 90 | 0) + ',' + (140 + rnd() * 90 | 0) + ',0.35)';
-    g.fillRect(rnd() * s, rnd() * s, 8 + rnd() * 30, 1);
+  for (let i = 0; i < 1800; i++) {
+    g.fillStyle = 'rgba(' + (112 + rnd() * 110 | 0) + ',' + (120 + rnd() * 110 | 0) + ',' + (132 + rnd() * 110 | 0) + ',0.30)';
+    g.fillRect(rnd() * s, rnd() * s, 8 + rnd() * 44, 1);
+  }
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = 'rgba(235,242,250,' + (0.10 + rnd() * 0.22) + ')'; g.lineWidth = 0.8;
+    const x = rnd() * s, y = rnd() * s;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 18 + rnd() * 50, y + rnd() * 4 - 2); g.stroke();
   }
 };
 GR.drawGeo = function (geo, model, color, emissive, tex, spec, alpha, soft) {
@@ -384,10 +421,17 @@ GR.drawStageGround3D = function (stage) {
 };
 GR.tree = function (x, z, s, hue) {
   GR.cyl(x, 16 * s, z, 9 * s, 34 * s, 9 * s, [0.32, 0.20, 0.09], 0, 0);
+  GR.cyl(x + 3 * s, 17 * s, z + 2 * s, 3 * s, 30 * s, 3 * s, [0.48, 0.32, 0.15], 0, 0);
   const cols = [[0.72, 0.34, 0.12], [0.82, 0.48, 0.16], [0.62, 0.28, 0.10], [0.88, 0.60, 0.20]];
   GR.sph(x, 52 * s, z, 58 * s, 50 * s, 58 * s, cols[hue % 4]);
   GR.sph(x - 16 * s, 66 * s, z + 8 * s, 38 * s, 34 * s, 38 * s, cols[(hue + 1) % 4]);
   GR.sph(x + 18 * s, 44 * s, z - 10 * s, 34 * s, 30 * s, 34 * s, cols[(hue + 2) % 4]);
+  GR.sph(x + 8 * s, 72 * s, z + 12 * s, 26 * s, 22 * s, 26 * s, cols[(hue + 3) % 4]);
+  GR.sph(x - 24 * s, 42 * s, z - 14 * s, 24 * s, 20 * s, 24 * s, cols[(hue + 2) % 4]);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.27 + hue;
+    GR.sph(x + Math.cos(a) * 24 * s, (48 + (i % 3) * 9) * s, z + Math.sin(a) * 20 * s, 5 * s, 5 * s, 5 * s, [0.92, 0.62, 0.20]);
+  }
   GR.blobShadow(x, z, 30 * s);
 };
 GR.drawFarmKitchenBackdrop3D = function (stage) {
@@ -475,6 +519,11 @@ GR.drawHayBushHidingSpot3D = function (h, active, time) {
     GR.cyl(x, h.r * 0.55, z, h.r * 1.7, h.r * 1.1, h.r * 1.7, [0.88, 0.72, 0.30], 0, Math.PI / 2);
     GR.cyl(x, h.r * 0.55, z, h.r * 1.1, h.r * 1.14, h.r * 1.1, [0.78, 0.62, 0.24], 0, Math.PI / 2);
     GR.sph(x, h.r * 1.05, z, h.r * 1.2, h.r * 0.5, h.r * 1.2, [0.92, 0.78, 0.36]);
+    const rnd = GR.makeSeededSceneRandom((h.x * 5 + h.y * 3) | 0);
+    for (let i = 0; i < 16; i++) {
+      const a = rnd() * Math.PI * 2, d = h.r * (0.35 + rnd() * 0.55);
+      GR.drawGeo(GR.geo.box, GR.mModel(x + Math.cos(a) * d, h.r * (0.55 + rnd() * 0.55), z + Math.sin(a) * d, -a, 13 + rnd() * 10, 1.1, 1.6, 0, rnd() * 0.5 - 0.25), i % 2 ? [0.96, 0.82, 0.42] : [0.80, 0.63, 0.24], 0);
+    }
   } else {
     const rnd = GR.makeSeededSceneRandom((h.x * 3 + h.y) | 0);
     for (let i = 0; i < 7; i++) {
@@ -554,10 +603,24 @@ GR.drawTurkeyWithFaceTailFan3D = function (t, time) {
   GR.sph(x, baseY, z, 46 * squash, 34 / squash, 34, [0.50, 0.33, 0.16], ry);
   GR.sph(x - fx2 * 3, baseY + 6, z - fz2 * 3, 34, 23, 27, [0.62, 0.42, 0.20], ry);
   GR.sph(x + fx2 * 7, baseY + 2, z + fz2 * 7, 27, 20, 23, [0.56, 0.37, 0.18], ry);
-  // Wings.
+  // Feather scallops on the back: small overlapping plates that catch the
+  // rim light and keep the turkey from reading as a plain brown ball.
+  for (let row = 0; row < 3; row++) {
+    for (let i = -2; i <= 2; i++) {
+      const back = -7 + row * 7;
+      const side = i * 7.2 + (row % 2 ? 2.4 : -1.2);
+      GR.sph(x + fx2 * back - fz2 * side, baseY + 13 - row * 2.2, z + fz2 * back + fx2 * side,
+        9.5, 3.4, 7.5, (i + row) % 2 ? [0.70, 0.47, 0.22] : [0.58, 0.37, 0.18], ry);
+    }
+  }
+  // Wings with barred feather tips.
   const flap = t.airborne ? Math.sin(time * 26) * 0.55 : Math.sin(t.runPhase) * 0.18;
   GR.drawGeo(GR.geo.box, GR.mModel(x - fz2 * 17, baseY + 4, z + fx2 * 17, ry, 23, 4, 14, 0, flap), [0.44, 0.28, 0.13], 0);
   GR.drawGeo(GR.geo.box, GR.mModel(x + fz2 * 17, baseY + 4, z - fx2 * 17, ry, 23, 4, 14, 0, -flap), [0.44, 0.28, 0.13], 0);
+  for (let i = 0; i < 3; i++) {
+    GR.drawGeo(GR.geo.box, GR.mModel(x - fz2 * (21 + i * 2) - fx2 * (4 - i * 4), baseY + 2 - i, z + fx2 * (21 + i * 2) - fz2 * (4 - i * 4), ry, 13, 2.2, 4.5, 0, flap), [0.78, 0.55, 0.26], 0);
+    GR.drawGeo(GR.geo.box, GR.mModel(x + fz2 * (21 + i * 2) - fx2 * (4 - i * 4), baseY + 2 - i, z - fx2 * (21 + i * 2) - fz2 * (4 - i * 4), ry, 13, 2.2, 4.5, 0, -flap), [0.78, 0.55, 0.26], 0);
+  }
   // Neck, head, beak, wattle, eyes: face features oversized for the cover.
   const hx = x + fx2 * 22, hz = z + fz2 * 22;
   GR.cyl(hx - fx2 * 5, baseY + 9, hz - fz2 * 5, 10, 17, 10, [0.58, 0.68, 0.84], ry, 0.5);
@@ -584,9 +647,15 @@ GR.drawFarmerWithPitchfork3D = function (f, time) {
   GR.box(x - fx * lp * 0.45 + fz * 6, 10, z - fz * lp * 0.45 - fx * 6, 6, 21, 6, [0.20, 0.27, 0.42], ry, 0);
   GR.box(x + fx * (lp * 0.45 + 3) - fz * 6, 2.5, z + fz * (lp * 0.45 + 3) + fx * 6, 10, 5, 6, [0.16, 0.10, 0.05], ry, 0);
   GR.box(x - fx * (lp * 0.45 - 3) + fz * 6, 2.5, z - fz * (lp * 0.45 - 3) - fx * 6, 10, 5, 6, [0.16, 0.10, 0.05], ry, 0);
-  // Overalls torso + shirt arms.
+  // Overalls torso + shirt arms, with straps, buttons and a collar so the
+  // farmer reads as a dressed character rather than stacked boxes.
   GR.drawGeo(GR.geo.box, GR.mModel(x + fx * 3, 31, z + fz * 3, ry, 20, 24, 15, 0, lean), [0.24, 0.32, 0.50], 0);
   GR.drawGeo(GR.geo.box, GR.mModel(x + fx * 4, 40, z + fz * 4, ry, 21, 9, 16, 0, lean), [0.72, 0.27, 0.18], 0);
+  GR.box(x + fx * 11 - fz * 5, 36, z + fz * 11 + fx * 5, 4, 15, 2.4, [0.18, 0.24, 0.40], ry, 0);
+  GR.box(x + fx * 11 + fz * 5, 36, z + fz * 11 - fx * 5, 4, 15, 2.4, [0.18, 0.24, 0.40], ry, 0);
+  GR.sph(x + fx * 12 - fz * 5, 42, z + fz * 12 + fx * 5, 2.6, 2.6, 2.6, [0.95, 0.78, 0.32]);
+  GR.sph(x + fx * 12 + fz * 5, 42, z + fz * 12 - fx * 5, 2.6, 2.6, 2.6, [0.95, 0.78, 0.32]);
+  GR.box(x + fx * 8, 45, z + fz * 8, 13, 3, 11, [0.82, 0.36, 0.22], ry, 0);
   const armSwing = Math.sin(f.runPhase) * 0.4;
   GR.drawGeo(GR.geo.box, GR.mModel(x - fz * 13 + fx * 4, 32, z + fx * 13 + fz * 4, ry, 18, 6, 6, 0, armSwing), [0.72, 0.27, 0.18], 0);
   GR.drawGeo(GR.geo.box, GR.mModel(x + fz * 13 + fx * 8, 32, z - fx * 13 + fz * 8, ry, 20, 6, 6, 0, -0.5), [0.72, 0.27, 0.18], 0);

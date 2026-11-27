@@ -6,8 +6,14 @@ GR.drawHudPanel = function (ctx, x, y, w, h, fill) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,214,140,0.55)';
+  ctx.strokeStyle = 'rgba(255,214,140,0.62)';
   ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 2);
+  ctx.lineTo(x + w - 10, y + 2);
   ctx.stroke();
 };
 GR.drawFarmerAlertFeedback = function (ctx, farmer) {
