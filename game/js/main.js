@@ -3,6 +3,8 @@ window.GR = window.GR || {};
 (function () {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
+  const glCanvas = document.getElementById('gl');
+  GR.initGL(glCanvas);
   const keys = {};
   let mouseDown = false;
   const shot = new URLSearchParams(location.search).get('shot');
@@ -42,6 +44,7 @@ window.GR = window.GR || {};
     };
   }
   function loseFeather(reason) {
+    GR.burstFeathers(turkey);
     state.feathers -= 1;
     turkey.feathers = state.feathers;
     state.caughtFlash = 0.6;
@@ -86,6 +89,7 @@ window.GR = window.GR || {};
     state.nearMissTimer = (state.nearMissTimer || 0) - dt;
     const fd = GR.dist(farmer.x, farmer.y, turkey.x, turkey.y);
     if (farmer.mode === 'chase' && fd > 34 && fd < 58 && state.nearMissTimer <= 0) {
+      GR.burstFeathers(turkey);
       state.score += 15;
       state.message = 'Close one! +15';
       state.messageTimer = 0.9;
@@ -108,19 +112,16 @@ window.GR = window.GR || {};
     }
   }
   function draw() {
-    if (state.mode === 'title') { GR.drawTitle(ctx, state.time); return; }
-    GR.drawGround(ctx, stage, state.time);
-    GR.drawExit(ctx, stage, state.time);
-    for (const h of stage.hides) GR.drawHide(ctx, h, turkey.hidden && GR.dist(turkey.x, turkey.y, h.x, h.y) < h.r);
-    for (const o of stage.obstacles) GR.drawObstacle(ctx, o);
-    for (const c of stage.corn) GR.drawCorn(ctx, c, state.time);
-    for (const hz of stage.hazards) GR.drawHazard(ctx, hz, state.time);
-    GR.drawFarmer(ctx, farmer, state.time);
-    GR.drawTurkey(ctx, turkey, state.time);
-    GR.drawLeaves(ctx, leaves);
+    ctx.clearRect(0, 0, GR.W, GR.H);
+    if (state.mode === 'title') {
+      GR.render3D(state, stage, turkey, farmer, leaves);
+      GR.drawTitle(ctx, state.time);
+      return;
+    }
+    GR.render3D(state, stage, turkey, farmer, leaves);
     GR.drawHud(ctx, state, stage, turkey, farmer);
     if (state.caughtFlash > 0) {
-      ctx.fillStyle = 'rgba(214,58,46,' + state.caughtFlash * 0.5 + ')';
+      ctx.fillStyle = 'rgba(214,58,46,' + state.caughtFlash * 0.45 + ')';
       ctx.fillRect(0, 0, GR.W, GR.H);
     }
     if (state.mode === 'pause') GR.drawPause(ctx);
@@ -129,35 +130,51 @@ window.GR = window.GR || {};
   // Screenshot scenes: staged, deterministic frames for the hand-in shots.
   function setupShot(name) {
     state.time = 3.2;
-    if (name === 'title') { state.mode = 'title'; return; }
-    if (name === 'end') {
-      resetGame(); state.score = 640; state.corn = 9; state.stagesCleared = 4;
-      state.mode = 'end'; state.won = true; return;
-    }
-    if (name === 'kitchen') {
-      // Kitchen at peak danger: turkey skirting the oven heat zone while the
-      // farmer corners the exit.
-      resetGame(); loadStage(2);
-      turkey.x = 745; turkey.y = 185; turkey.angle = 0.5; turkey.runPhase = 2; turkey.stamina = 0.45;
-      farmer.x = 875; farmer.y = 300; farmer.angle = Math.PI; farmer.mode = 'corner'; farmer.alert = 1; farmer.runPhase = 1;
-      state.score = 560; state.corn = 7; state.messageTimer = 0;
+    GR.camOverride = null;
+    if (name === 'title') {
+      resetGame(); loadStage(0); state.mode = 'title';
+      turkey.x = 430; turkey.y = 320; turkey.angle = 0.3; turkey.runPhase = 2;
+      farmer.x = 620; farmer.y = 300; farmer.angle = Math.PI + 0.3; farmer.mode = 'chase'; farmer.runPhase = 1;
+      GR.camOverride = { x: -40, y: 150, z: 300, tx: 10, ty: 22, tz: 10 };
       return;
     }
-    // cover: kitchen mid-chase — turkey mid-sprint hopping the knife, farmer
-    // close behind with the spotted marker, glowing oven and full HUD.
+    if (name === 'end') {
+      resetGame(); loadStage(3);
+      turkey.x = 830; turkey.y = 270; turkey.angle = 0; turkey.runPhase = 2;
+      farmer.x = 560; farmer.y = 300; farmer.angle = 0.2; farmer.mode = 'search'; farmer.runPhase = 1;
+      state.score = 640; state.corn = 9; state.stagesCleared = 4; state.messageTimer = 0;
+      state.mode = 'end'; state.won = true;
+      GR.camOverride = { x: 210, y: 130, z: 230, tx: 320, ty: 16, tz: 0 };
+      return;
+    }
+    if (name === 'yard') {
+      // Farmyard chase: turkey sprinting past hay and fences, farmer behind.
+      resetGame(); loadStage(0);
+      turkey.x = 520; turkey.y = 300; turkey.angle = 0.1; turkey.runPhase = 3; turkey.vx = 240; turkey.stamina = 0.7;
+      farmer.x = 385; farmer.y = 290; farmer.angle = 0.05; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
+      state.score = 180; state.corn = 2; state.messageTimer = 0;
+      GR.camOverride = { x: -160, y: 125, z: 240, tx: 40, ty: 14, tz: 10 };
+      return;
+    }
+    // cover: dramatic 3D kitchen chase — turkey large mid-jump over the
+    // sweeping knife, farmer close behind, glowing oven in frame, full HUD.
     resetGame(); loadStage(2);
-    turkey.x = 565; turkey.y = 315; turkey.angle = 0.15; turkey.runPhase = 3; turkey.jumpZ = 16; turkey.airborne = true; turkey.stamina = 0.6;
-    farmer.x = 430; farmer.y = 300; farmer.angle = 0.08; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
+    turkey.x = 545; turkey.y = 278; turkey.angle = 0.12; turkey.runPhase = 3; turkey.jumpZ = 30; turkey.airborne = true; turkey.vx = 250; turkey.stamina = 0.6;
+    farmer.x = 408; farmer.y = 292; farmer.angle = 0.06; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
     state.score = 420; state.corn = 5; state.messageTimer = 0;
+    GR.camOverride = { x: -55, y: 92, z: 205, tx: 75, ty: 15, tz: 0 };
   }
   if (shot) {
     document.getElementById('hint').style.display = 'none';
-    canvas.style.position = 'fixed';
-    canvas.style.left = '0';
-    canvas.style.top = '0';
-    canvas.style.border = 'none';
-    canvas.style.width = '1280px';
-    canvas.style.height = '720px';
+    for (const c of [glCanvas, canvas]) {
+      c.style.position = 'fixed';
+      c.style.left = '0';
+      c.style.top = '0';
+      c.style.border = 'none';
+      c.style.width = '1280px';
+      c.style.height = '720px';
+    }
+    glCanvas.width = 1280; glCanvas.height = 720;
     setupShot(shot);
     draw();
     return;

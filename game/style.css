@@ -6,20 +6,25 @@ html, body {
   font-family: Georgia, 'Times New Roman', serif;
 }
 #wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
   min-height: 100vh;
   gap: 8px;
 }
+#gl, #game { grid-area: 1 / 1; }
 canvas {
-  background: #f7c873;
+  background: transparent;
   border: 4px solid #6b3a12;
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
   max-width: 96vw;
   height: auto;
+}
+#gl { background: #f7c873; }
+#game {
+  border-color: transparent;
+  box-shadow: none;
 }
 #hint {
   color: #f3d9a4;

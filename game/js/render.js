@@ -1,230 +1,649 @@
-// All drawing: autumn grounds, props, hazards, characters, leaves.
+// Gobble Run 3D presentation: hand-written WebGL renderer (no library).
+// Game logic stays in 2D stage coordinates; this layer maps x->world X,
+// y->world Z and builds a lit 3D scene: textured grounds, farm/kitchen
+// geometry, box-built turkey and farmer, glowing oven, sweeping knife,
+// vision cone, blob shadows, particles and a chase camera.
 window.GR = window.GR || {};
-GR.drawGround = function (ctx, stage, time) {
-  const C = GR.COLORS;
+
+GR.initGL = function (canvas) {
+  const gl = canvas.getContext('webgl', { antialias: true }) || canvas.getContext('experimental-webgl');
+  GR.gl = gl;
+  if (!gl) return false;
+  const vs = [
+    'attribute vec3 aPos; attribute vec3 aNor;',
+    'uniform mat4 uMVP; uniform mat4 uModel;',
+    'varying vec3 vNor; varying vec3 vWorld; varying vec3 vLocal;',
+    'void main(){ vec4 w = uModel * vec4(aPos,1.0); vWorld = w.xyz; vLocal = aPos;',
+    ' vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNor;',
+    ' gl_Position = uMVP * vec4(aPos,1.0); }'
+  ].join('\n');
+  const fs = [
+    'precision mediump float;',
+    'uniform vec3 uColor; uniform vec3 uCam; uniform float uGround; uniform float uEmissive;',
+    'uniform sampler2D uTex; uniform float uUseTex; uniform float uSpec;',
+    'uniform float uAlpha; uniform float uSoft;',
+    'varying vec3 vNor; varying vec3 vWorld; varying vec3 vLocal;',
+    'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }',
+    'void main(){',
+    ' vec3 col = uColor;',
+    ' vec3 N0 = normalize(vNor);',
+    ' if (uUseTex > 0.5) {',
+    '   vec2 uv = abs(N0.y) > 0.6 ? vWorld.xz : (abs(N0.x) > abs(N0.z) ? vWorld.zy : vWorld.xy);',
+    '   col *= texture2D(uTex, uv * 0.012).rgb * 1.7;',
+    ' }',
+    ' if (uGround > -0.5) {',
+    '   vec2 p = vWorld.xz;',
+    '   if (uGround < 0.5) { col = mix(vec3(0.42,0.48,0.18), vec3(0.55,0.55,0.22), hash(floor(p/14.0)));',
+    '     float path = smoothstep(46.0, 20.0, abs(p.y - 30.0 + sin(p.x*0.01)*14.0));',
+    '     col = mix(col, vec3(0.62,0.45,0.24), path*0.85);',
+    '     col *= 0.92 + 0.16*hash(floor(p/5.0)); }',
+    '   else if (uGround < 1.5) { float plank = step(0.12, fract(p.y/26.0));',
+    '     col = mix(vec3(0.30,0.18,0.08), vec3(0.48,0.30,0.14), plank) * (0.9+0.2*hash(floor(p/9.0))); }',
+    '   else if (uGround < 2.5) { vec2 c = floor(p/30.0); float chk = mod(c.x+c.y, 2.0);',
+    '     col = mix(vec3(0.84,0.75,0.56), vec3(0.60,0.25,0.17), chk*0.9);',
+    '     col *= 0.94 + 0.10*hash(c); }',
+    '   else { col = mix(vec3(0.30,0.34,0.13), vec3(0.45,0.40,0.16), hash(floor(p/16.0)));',
+    '     float dap = hash(floor(p/38.0)); col += vec3(0.20,0.16,0.04)*step(0.72,dap); }',
+    ' }',
+    ' vec3 L = normalize(vec3(-0.45, 0.85, 0.35));',
+    ' float dif = max(dot(N0,L), 0.0);',
+    ' vec3 skyAmb = mix(vec3(0.30,0.24,0.16), vec3(0.55,0.52,0.42), N0.y*0.5+0.5);',
+    ' vec3 V = normalize(uCam - vWorld);',
+    ' float spec = pow(max(dot(reflect(-L, N0), V), 0.0), 42.0) * uSpec;',
+    ' vec3 lit = col * (skyAmb + 0.85*dif) * vec3(1.08,0.99,0.87) + col * uEmissive + vec3(1.0,0.95,0.85)*spec;',
+    ' float d = length(uCam - vWorld);',
+    ' float fog = smoothstep(520.0, 1150.0, d);',
+    ' lit = mix(lit, vec3(0.98,0.72,0.42), fog*0.55);',
+    ' lit = pow(lit, vec3(0.92)) * vec3(1.05,1.0,0.94);',
+    ' float alpha = uAlpha;',
+    ' if (uSoft > 0.5) alpha *= smoothstep(0.5, 0.12, length(vLocal.xz));',
+    ' gl_FragColor = vec4(lit, alpha); }'
+  ].join('\n');
+  function sh(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  GR.prog = prog;
+  GR.loc = {
+    pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'),
+    mvp: gl.getUniformLocation(prog, 'uMVP'), model: gl.getUniformLocation(prog, 'uModel'),
+    color: gl.getUniformLocation(prog, 'uColor'), cam: gl.getUniformLocation(prog, 'uCam'),
+    ground: gl.getUniformLocation(prog, 'uGround'), emissive: gl.getUniformLocation(prog, 'uEmissive'),
+    tex: gl.getUniformLocation(prog, 'uTex'), useTex: gl.getUniformLocation(prog, 'uUseTex'),
+    spec: gl.getUniformLocation(prog, 'uSpec'),
+    alpha: gl.getUniformLocation(prog, 'uAlpha'), soft: gl.getUniformLocation(prog, 'uSoft')
+  };
+  GR.tex = {
+    wood: GR.makeTexture(gl, GR.paintWood),
+    grass: GR.makeTexture(gl, GR.paintGrass),
+    brick: GR.makeTexture(gl, GR.paintBrick),
+    metal: GR.makeTexture(gl, GR.paintMetal)
+  };
+  GR.geo = {
+    box: GR.makeBox(gl), sphere: GR.makeSphere(gl, 12, 9),
+    cyl: GR.makeCyl(gl, 12, 1, 1), cone: GR.makeCyl(gl, 12, 0.02, 1),
+    quad: GR.makeQuad(gl)
+  };
+  gl.enable(gl.DEPTH_TEST);
+  GR.cam = { x: 0, y: 190, z: 320, tx: 0, ty: 20, tz: 0 };
+  GR.particles = [];
+  GR.lastT = 0;
+  return true;
+};
+
+GR.makeBuf = function (gl, verts, norms, idx) {
+  const vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+  const nb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norms), gl.STATIC_DRAW);
+  const ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  return { vb: vb, nb: nb, ib: ib, n: idx.length };
+};
+GR.makeBox = function (gl) {
+  const f = [
+    [[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[0.5,0.5,0.5],[-0.5,0.5,0.5],[0,0,1]],
+    [[0.5,-0.5,-0.5],[-0.5,-0.5,-0.5],[-0.5,0.5,-0.5],[0.5,0.5,-0.5],[0,0,-1]],
+    [[-0.5,0.5,0.5],[0.5,0.5,0.5],[0.5,0.5,-0.5],[-0.5,0.5,-0.5],[0,1,0]],
+    [[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,-0.5,0.5],[-0.5,-0.5,0.5],[0,-1,0]],
+    [[0.5,-0.5,0.5],[0.5,-0.5,-0.5],[0.5,0.5,-0.5],[0.5,0.5,0.5],[1,0,0]],
+    [[-0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[-0.5,0.5,0.5],[-0.5,0.5,-0.5],[-1,0,0]]
+  ];
+  const v = [], n = [], idx = [];
+  f.forEach(function (face, i) {
+    for (let k = 0; k < 4; k++) { v.push(face[k][0], face[k][1], face[k][2]); n.push(face[4][0], face[4][1], face[4][2]); }
+    const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  });
+  return GR.makeBuf(gl, v, n, idx);
+};
+GR.makeSphere = function (gl, seg, rings) {
+  const v = [], n = [], idx = [];
+  for (let r = 0; r <= rings; r++) {
+    const phi = Math.PI * r / rings;
+    for (let s = 0; s <= seg; s++) {
+      const th = Math.PI * 2 * s / seg;
+      const x = Math.sin(phi) * Math.cos(th) * 0.5, y = Math.cos(phi) * 0.5, z = Math.sin(phi) * Math.sin(th) * 0.5;
+      v.push(x, y, z); n.push(x * 2, y * 2, z * 2);
+    }
+  }
+  for (let r = 0; r < rings; r++) for (let s = 0; s < seg; s++) {
+    const a = r * (seg + 1) + s, b = a + seg + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  return GR.makeBuf(gl, v, n, idx);
+};
+GR.makeCyl = function (gl, seg, rTop, rBot) {
+  const v = [], n = [], idx = [];
+  for (let s = 0; s <= seg; s++) {
+    const th = Math.PI * 2 * s / seg, c = Math.cos(th), sn = Math.sin(th);
+    v.push(c * rBot * 0.5, -0.5, sn * rBot * 0.5); n.push(c, 0, sn);
+    v.push(c * rTop * 0.5, 0.5, sn * rTop * 0.5); n.push(c, 0, sn);
+  }
+  for (let s = 0; s < seg; s++) { const a = s * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const topC = v.length / 3;
+  v.push(0, 0.5, 0); n.push(0, 1, 0);
+  for (let s = 0; s < seg; s++) idx.push(topC, s * 2 + 3, s * 2 + 1);
+  return GR.makeBuf(gl, v, n, idx);
+};
+GR.makeQuad = function (gl) {
+  return GR.makeBuf(gl,
+    [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5],
+    [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+    [0, 1, 2, 0, 2, 3]);
+};
+
+// --- matrix helpers (column-major) ---
+GR.mPersp = function (fov, asp, near, far) {
+  const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+  return [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+};
+GR.mLook = function (ex, ey, ez, tx, ty, tz) {
+  let zx = ex - tx, zy = ey - ty, zz = ez - tz;
+  let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+  let xx = zz, xy = 0, xz = -zx;
+  l = Math.hypot(xx, xy, xz) || 1; xx /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  return [xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+    -(xx * ex + xy * ey + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1];
+};
+GR.mMul = function (a, b) {
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+};
+GR.mModel = function (x, y, z, ry, sx, sy, sz, rx, rz) {
+  const cy = Math.cos(ry || 0), sy2 = Math.sin(ry || 0);
+  const cx = Math.cos(rx || 0), sx2 = Math.sin(rx || 0);
+  const cz = Math.cos(rz || 0), sz2 = Math.sin(rz || 0);
+  const m = [
+    cy * cz * sx, (cy * sz2 * cx + sy2 * sx2) * sx, (cy * sz2 * sx2 - sy2 * cx) * sx, 0,
+    -sz2 * sy, cz * cx * sy, cz * sx2 * sy, 0,
+    sy2 * cz * sz, (sy2 * sz2 * cx - cy * sx2) * sz, (sy2 * sz2 * sx2 + cy * cx) * sz, 0,
+    x, y, z, 1
+  ];
+  return m;
+};
+GR.makeTexture = function (gl, painter) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  painter(c.getContext('2d'), 256);
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return t;
+};
+GR.paintWood = function (g, s) {
+  g.fillStyle = '#8a5a30'; g.fillRect(0, 0, s, s);
+  const rnd = GR.rng(31);
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = 'rgba(' + (60 + rnd() * 60 | 0) + ',' + (34 + rnd() * 30 | 0) + ',12,' + (0.25 + rnd() * 0.4) + ')';
+    g.lineWidth = 1 + rnd() * 3;
+    const y = rnd() * s;
+    g.beginPath(); g.moveTo(0, y);
+    g.bezierCurveTo(s * 0.3, y + rnd() * 8 - 4, s * 0.7, y + rnd() * 8 - 4, s, y);
+    g.stroke();
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = rnd() * s, y = rnd() * s;
+    g.strokeStyle = 'rgba(52,30,10,0.55)'; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(x, y, 6 + rnd() * 6, 3 + rnd() * 3, 0, 0, Math.PI * 2); g.stroke();
+  }
+};
+GR.paintGrass = function (g, s) {
+  g.fillStyle = '#6f7d2e'; g.fillRect(0, 0, s, s);
+  const rnd = GR.rng(47);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = 'rgba(' + (90 + rnd() * 90 | 0) + ',' + (105 + rnd() * 70 | 0) + ',30,' + (0.3 + rnd() * 0.5) + ')';
+    g.fillRect(rnd() * s, rnd() * s, 2, 3 + rnd() * 5);
+  }
+  for (let i = 0; i < 130; i++) {
+    g.fillStyle = 'rgba(217,123,47,' + (0.25 + rnd() * 0.4) + ')';
+    g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 3 + rnd() * 3, 1.6, rnd() * 3, 0, Math.PI * 2); g.fill();
+  }
+};
+GR.paintBrick = function (g, s) {
+  g.fillStyle = '#cbb59a'; g.fillRect(0, 0, s, s);
+  const rnd = GR.rng(59), bw = 42, bh = 20;
+  for (let row = 0; row * bh < s; row++) {
+    const off = (row % 2) * bw / 2;
+    for (let col = -1; col * bw < s + bw; col++) {
+      g.fillStyle = 'rgb(' + (150 + rnd() * 45 | 0) + ',' + (64 + rnd() * 22 | 0) + ',' + (44 + rnd() * 16 | 0) + ')';
+      g.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+    }
+  }
+};
+GR.paintMetal = function (g, s) {
+  g.fillStyle = '#9aa2ad'; g.fillRect(0, 0, s, s);
+  const rnd = GR.rng(71);
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = 'rgba(' + (120 + rnd() * 90 | 0) + ',' + (128 + rnd() * 90 | 0) + ',' + (140 + rnd() * 90 | 0) + ',0.35)';
+    g.fillRect(rnd() * s, rnd() * s, 8 + rnd() * 30, 1);
+  }
+};
+GR.drawGeo = function (geo, model, color, emissive, tex, spec, alpha, soft) {
+  const gl = GR.gl, L = GR.loc;
+  gl.bindBuffer(gl.ARRAY_BUFFER, geo.vb);
+  gl.enableVertexAttribArray(L.pos); gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, geo.nb);
+  gl.enableVertexAttribArray(L.nor); gl.vertexAttribPointer(L.nor, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.ib);
+  gl.uniformMatrix4fv(L.model, false, model);
+  gl.uniformMatrix4fv(L.mvp, false, GR.mMul(GR.vp, model));
+  gl.uniform3fv(L.color, color);
+  gl.uniform1f(L.emissive, emissive || 0);
+  gl.uniform1f(L.ground, -1);
+  gl.uniform1f(L.spec, spec || 0);
+  gl.uniform1f(L.alpha, alpha === undefined ? 1 : alpha);
+  gl.uniform1f(L.soft, soft || 0);
+  if (tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L.tex, 0); gl.uniform1f(L.useTex, 1); }
+  else gl.uniform1f(L.useTex, 0);
+  gl.drawElements(gl.TRIANGLES, geo.n, gl.UNSIGNED_SHORT, 0);
+};
+GR.box = function (x, y, z, sx, sy, sz, color, ry, emissive, tex, spec) {
+  GR.drawGeo(GR.geo.box, GR.mModel(x, y, z, ry || 0, sx, sy, sz), color, emissive, tex, spec);
+};
+GR.sph = function (x, y, z, sx, sy, sz, color, ry) {
+  GR.drawGeo(GR.geo.sphere, GR.mModel(x, y, z, ry || 0, sx, sy, sz), color, 0);
+};
+GR.cyl = function (x, y, z, sx, sy, sz, color, ry, rx) {
+  GR.drawGeo(GR.geo.cyl, GR.mModel(x, y, z, ry || 0, sx, sy, sz, rx || 0), color, 0);
+};
+GR.blobShadow = function (x, z, r) {
+  const gl = GR.gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  GR.drawGeo(GR.geo.quad, GR.mModel(x, 0.6, z, 0, r * 2.2, 1, r * 1.6), [0.10, 0.06, 0.02], 0, null, 0, 0.42, 1);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+};
+GR.wx = function (x) { return x - 480; };
+GR.wz = function (y) { return y - 270; };
+
+// --- scene construction ---
+GR.GROUND_KIND = { yard: 0, barn: 1, kitchen: 2, woods: 3 };
+GR.drawGround3D = function (stage) {
+  const gl = GR.gl, L = GR.loc;
+  gl.uniform1f(L.ground, GR.GROUND_KIND[stage.ground]);
+  gl.uniform1f(L.useTex, 0); gl.uniform1f(L.spec, 0); gl.uniform1f(L.emissive, 0);
+  gl.uniform3fv(L.color, [1, 1, 1]);
+  const model = GR.mModel(0, 0, 0, 0, 1500, 1, 1050);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GR.geo.quad.vb);
+  gl.enableVertexAttribArray(L.pos); gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GR.geo.quad.nb);
+  gl.enableVertexAttribArray(L.nor); gl.vertexAttribPointer(L.nor, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GR.geo.quad.ib);
+  gl.uniformMatrix4fv(L.model, false, model);
+  gl.uniformMatrix4fv(L.mvp, false, GR.mMul(GR.vp, model));
+  gl.drawElements(gl.TRIANGLES, GR.geo.quad.n, gl.UNSIGNED_SHORT, 0);
+  gl.uniform1f(L.ground, -1);
+};
+GR.tree = function (x, z, s, hue) {
+  GR.cyl(x, 16 * s, z, 9 * s, 34 * s, 9 * s, [0.32, 0.20, 0.09], 0, 0);
+  const cols = [[0.72, 0.34, 0.12], [0.82, 0.48, 0.16], [0.62, 0.28, 0.10], [0.88, 0.60, 0.20]];
+  GR.sph(x, 52 * s, z, 58 * s, 50 * s, 58 * s, cols[hue % 4]);
+  GR.sph(x - 16 * s, 66 * s, z + 8 * s, 38 * s, 34 * s, 38 * s, cols[(hue + 1) % 4]);
+  GR.sph(x + 18 * s, 44 * s, z - 10 * s, 34 * s, 30 * s, 34 * s, cols[(hue + 2) % 4]);
+  GR.blobShadow(x, z, 30 * s);
+};
+GR.drawBackdrop = function (stage) {
+  const rnd = GR.rng(stage.ground.length * 13 + 5);
   if (stage.ground === 'kitchen') {
-    ctx.fillStyle = '#e8d9b8'; ctx.fillRect(0, 0, GR.W, GR.H);
-    ctx.strokeStyle = 'rgba(160,120,70,0.35)'; ctx.lineWidth = 2;
-    for (let x = 0; x < GR.W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GR.H); ctx.stroke(); }
-    for (let y = 0; y < GR.H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(GR.W, y); ctx.stroke(); }
-    ctx.fillStyle = '#c94f38'; ctx.fillRect(330, 230, 300, 90);
-    ctx.fillStyle = '#e8a13c'; ctx.fillRect(345, 243, 270, 64);
-  } else if (stage.ground === 'barn') {
-    ctx.fillStyle = '#8a5a30'; ctx.fillRect(0, 0, GR.W, GR.H);
-    ctx.strokeStyle = 'rgba(70,40,15,0.5)'; ctx.lineWidth = 3;
-    for (let y = 40; y < GR.H; y += 44) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(GR.W, y); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(232,200,90,0.25)';
-    ctx.beginPath(); ctx.ellipse(480, 300, 260, 90, 0, 0, Math.PI * 2); ctx.fill();
-  } else {
-    const g = ctx.createLinearGradient(0, 0, 0, GR.H);
-    g.addColorStop(0, stage.ground === 'woods' ? '#a8762e' : C.grass);
-    g.addColorStop(1, C.grassDark);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, GR.W, GR.H);
-    ctx.fillStyle = C.dirt;
-    ctx.beginPath(); ctx.ellipse(480, 290, 330, 70, 0, 0, Math.PI * 2); ctx.fill();
-    const rnd = GR.rng(7);
-    ctx.fillStyle = 'rgba(217,123,47,0.5)';
-    for (let i = 0; i < 46; i++) {
-      ctx.beginPath(); ctx.ellipse(rnd() * GR.W, rnd() * GR.H, 5, 2.5, rnd() * 3, 0, Math.PI * 2); ctx.fill();
+    // Kitchen walls, cabinets, hanging utensils, window light.
+    GR.box(0, 95, -292, 1040, 190, 16, [0.86, 0.74, 0.55], 0, 0, GR.tex.brick);
+    GR.box(-512, 95, 0, 16, 190, 600, [0.80, 0.68, 0.48], 0, 0, GR.tex.brick);
+    for (let i = 0; i < 6; i++) {
+      const x = -420 + i * 168;
+      GR.box(x, 128, -278, 120, 66, 12, [0.55, 0.30, 0.14], 0, 0, GR.tex.wood);
+      GR.box(x, 128, -270, 6, 30, 4, [0.85, 0.80, 0.70], 0, 0, GR.tex.metal, 0.6);
     }
-    if (stage.ground === 'woods') {
-      for (let i = 0; i < 7; i++) {
-        const x = 60 + i * 135, y = 52;
-        ctx.fillStyle = '#5d3a17'; ctx.fillRect(x - 5, y, 10, 26);
-        ctx.fillStyle = '#c25e24';
-        ctx.beginPath(); ctx.arc(x, y - 8, 26, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e08a35';
-        ctx.beginPath(); ctx.arc(x - 8, y - 14, 15, 0, Math.PI * 2); ctx.fill();
-      }
+    GR.box(-300, 140, -280, 130, 84, 8, [1.0, 0.88, 0.60], 0, 0.35);
+    GR.box(-300, 140, -276, 8, 84, 4, [0.4, 0.26, 0.12]);
+    GR.box(-300, 140, -276, 130, 8, 4, [0.4, 0.26, 0.12]);
+    for (let i = 0; i < 5; i++) {
+      const x = 60 + i * 62;
+      GR.cyl(x, 158, -272, 3, 26, 3, [0.75, 0.78, 0.82], 0, 0);
+      GR.sph(x, 138, -272, 14, 18, 5, [0.82, 0.85, 0.90]);
     }
+    return;
   }
+  if (stage.ground === 'barn') {
+    GR.box(0, 110, -292, 1040, 220, 16, [0.42, 0.24, 0.12], 0, 0, GR.tex.wood);
+    GR.box(-512, 110, 0, 16, 220, 600, [0.38, 0.22, 0.11], 0, 0, GR.tex.wood);
+    GR.box(512, 110, 0, 16, 220, 600, [0.38, 0.22, 0.11], 0, 0, GR.tex.wood);
+    for (let i = 0; i < 5; i++) GR.box(-400 + i * 200, 205, -250, 18, 16, 90, [0.30, 0.18, 0.08], 0, 0, GR.tex.wood);
+    GR.box(0, 150, -282, 90, 70, 8, [1.0, 0.85, 0.55], 0, 0.3);
+    return;
+  }
+  // Outdoor: barn silhouette (yard), tree lines, distant hills.
+  if (stage.ground === 'yard') {
+    GR.box(-330, 55, -300, 210, 110, 20, [0.62, 0.22, 0.16], 0, 0, GR.tex.wood);
+    GR.drawGeo(GR.geo.box, GR.mModel(-330, 128, -300, 0, 240, 60, 24, 0, 0.0), [0.40, 0.16, 0.12], 0, GR.tex.wood);
+    GR.box(-330, 40, -288, 56, 80, 6, [0.95, 0.90, 0.80]);
+    GR.box(-330, 40, -284, 6, 80, 4, [0.4, 0.16, 0.12]);
+    GR.box(-330, 40, -284, 56, 6, 4, [0.4, 0.16, 0.12]);
+  }
+  for (let i = 0; i < 9; i++) GR.tree(-560 + i * 140 + rnd() * 30, -330 - rnd() * 40, 1.15 + rnd() * 0.5, i);
+  for (let i = 0; i < 5; i++) { GR.tree(-580, -220 + i * 130, 1.0 + rnd() * 0.4, i + 2); GR.tree(580, -220 + i * 130, 1.0 + rnd() * 0.4, i + 1); }
+  GR.sph(-700, -30, -520, 700, 180, 200, [0.55, 0.42, 0.20]);
+  GR.sph(650, -40, -560, 800, 200, 220, [0.50, 0.38, 0.18]);
 };
-GR.drawObstacle = function (ctx, o) {
-  const C = GR.COLORS;
+GR.drawObstacle3D = function (o) {
+  const cx = GR.wx(o.x + o.w / 2), cz = GR.wz(o.y + o.h / 2);
   if (o.kind === 'fence') {
-    ctx.fillStyle = C.fence; ctx.fillRect(o.x, o.y, o.w, o.h);
-    ctx.fillStyle = '#96682c';
-    const horiz = o.w > o.h;
-    const n = Math.floor((horiz ? o.w : o.h) / 22);
+    const horiz = o.w > o.h, len = horiz ? o.w : o.h;
+    const n = Math.max(2, Math.round(len / 26));
     for (let i = 0; i <= n; i++) {
-      if (horiz) ctx.fillRect(o.x + i * 22, o.y - 3, 7, o.h + 6);
-      else ctx.fillRect(o.x - 3, o.y + i * 22, o.w + 6, 7);
+      const t = -len / 2 + (len / n) * i;
+      GR.box(cx + (horiz ? t : 0), 15, cz + (horiz ? 0 : t), 7, 30, 7, [0.45, 0.29, 0.13], 0, 0, GR.tex.wood);
+      GR.box(cx + (horiz ? t : 0), 31, cz + (horiz ? 0 : t), 9, 3, 9, [0.55, 0.37, 0.18], 0, 0, GR.tex.wood);
     }
+    GR.box(cx, 20, cz, horiz ? len : 5, 6, horiz ? 5 : len, [0.52, 0.34, 0.16], 0, 0, GR.tex.wood);
+    GR.box(cx, 9, cz, horiz ? len : 5, 6, horiz ? 5 : len, [0.48, 0.31, 0.14], 0, 0, GR.tex.wood);
+    GR.blobShadow(cx, cz, Math.max(o.w, o.h) * 0.55);
   } else if (o.kind === 'crate') {
-    ctx.fillStyle = '#b07c3a'; ctx.fillRect(o.x, o.y, o.w, o.h);
-    ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 3; ctx.strokeRect(o.x, o.y, o.w, o.h);
-    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + o.w, o.y + o.h); ctx.stroke();
+    GR.box(cx, 17, cz, o.w, 34, o.h, [0.62, 0.42, 0.20], 0, 0, GR.tex.wood);
+    GR.box(cx, 35, cz, o.w + 4, 4, o.h + 4, [0.50, 0.32, 0.14], 0, 0, GR.tex.wood);
+    GR.blobShadow(cx, cz, o.w * 0.6);
   } else if (o.kind === 'stall') {
-    ctx.fillStyle = '#7a4a1e'; ctx.fillRect(o.x, o.y, o.w, o.h);
-    ctx.fillStyle = '#96682c'; ctx.fillRect(o.x, o.y, o.w, 8);
-  } else { // counter
-    ctx.fillStyle = '#f3e6c8'; ctx.fillRect(o.x, o.y, o.w, o.h);
-    ctx.fillStyle = '#b8452e'; ctx.fillRect(o.x, o.y + o.h - 8, o.w, 8);
-    ctx.strokeStyle = '#9a6a33'; ctx.lineWidth = 2; ctx.strokeRect(o.x, o.y, o.w, o.h);
-  }
-};
-GR.drawHide = function (ctx, h, active) {
-  if (h.kind === 'hay') {
-    ctx.fillStyle = GR.COLORS.hay;
-    ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#c9a13c'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.62, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.3, 0, Math.PI * 2); ctx.stroke();
-  } else {
-    ctx.fillStyle = GR.COLORS.bush;
-    for (const [dx, dy, r] of [[-14, 6, 18], [12, 8, 20], [0, -10, 22], [-6, 14, 16], [16, -4, 15]]) {
-      ctx.beginPath(); ctx.arc(h.x + dx, h.y + dy, r, 0, Math.PI * 2); ctx.fill();
+    GR.box(cx, 16, cz, o.w, 32, o.h, [0.40, 0.24, 0.11], 0, 0, GR.tex.wood);
+    GR.box(cx, 34, cz, o.w + 6, 5, o.h + 6, [0.55, 0.36, 0.17], 0, 0, GR.tex.wood);
+    GR.blobShadow(cx, cz, Math.max(o.w, o.h) * 0.55);
+  } else { // kitchen counter with cabinets and items
+    GR.box(cx, 19, cz, o.w, 38, o.h, [0.62, 0.36, 0.18], 0, 0, GR.tex.wood);
+    GR.box(cx, 40, cz, o.w + 6, 5, o.h + 6, [0.92, 0.85, 0.70], 0, 0, GR.tex.metal, 0.25);
+    const rnd = GR.rng((o.x * 7 + o.y) | 0);
+    const items = Math.max(2, Math.round(Math.max(o.w, o.h) / 55));
+    for (let i = 0; i < items; i++) {
+      const t = -0.4 + 0.8 * (items === 1 ? 0.5 : i / (items - 1));
+      const ix = cx + (o.w > o.h ? t * o.w : (rnd() - 0.5) * 8);
+      const iz = cz + (o.w > o.h ? (rnd() - 0.5) * 8 : t * o.h);
+      if (i % 3 === 0) GR.cyl(ix, 48, iz, 11, 11, 11, [0.75, 0.78, 0.83], 0, 0);
+      else if (i % 3 === 1) GR.sph(ix, 47, iz, 10, 9, 10, [0.85, 0.30, 0.16]);
+      else GR.box(ix, 47, iz, 9, 9, 9, [0.90, 0.72, 0.30]);
     }
-    ctx.fillStyle = '#d97b2f';
-    ctx.beginPath(); ctx.arc(h.x - 8, h.y - 6, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(h.x + 10, h.y + 4, 4, 0, Math.PI * 2); ctx.fill();
-  }
-  if (active) {
-    ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = 2;
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 5, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
+    GR.blobShadow(cx, cz, Math.max(o.w, o.h) * 0.55);
   }
 };
-GR.drawCorn = function (ctx, c, time) {
+GR.drawHide3D = function (h, active, time) {
+  const x = GR.wx(h.x), z = GR.wz(h.y);
+  if (h.kind === 'hay') {
+    GR.cyl(x, h.r * 0.55, z, h.r * 1.7, h.r * 1.1, h.r * 1.7, [0.88, 0.72, 0.30], 0, Math.PI / 2);
+    GR.cyl(x, h.r * 0.55, z, h.r * 1.1, h.r * 1.14, h.r * 1.1, [0.78, 0.62, 0.24], 0, Math.PI / 2);
+    GR.sph(x, h.r * 1.05, z, h.r * 1.2, h.r * 0.5, h.r * 1.2, [0.92, 0.78, 0.36]);
+  } else {
+    const rnd = GR.rng((h.x * 3 + h.y) | 0);
+    for (let i = 0; i < 7; i++) {
+      const a = rnd() * Math.PI * 2, d = rnd() * h.r * 0.7;
+      GR.sph(x + Math.cos(a) * d, 12 + rnd() * 12, z + Math.sin(a) * d,
+        h.r * (0.7 + rnd() * 0.5), h.r * (0.55 + rnd() * 0.4), h.r * (0.7 + rnd() * 0.5),
+        i % 3 ? [0.38, 0.46, 0.16] : [0.55, 0.42, 0.14]);
+    }
+    GR.sph(x - 8, 24, z - 4, 7, 7, 7, [0.85, 0.40, 0.14]);
+    GR.sph(x + 11, 20, z + 6, 7, 7, 7, [0.85, 0.40, 0.14]);
+  }
+  GR.blobShadow(x, z, h.r * 1.05);
+  if (active) GR.sph(x, 4 + Math.sin(time * 5) * 1.5, z, h.r * 2.1, 3, h.r * 2.1, [1.0, 0.95, 0.75]);
+};
+GR.drawCorn3D = function (c, time) {
   if (c.taken) return;
-  const bob = Math.sin(time * 3 + c.x) * 2;
-  ctx.fillStyle = '#f2c230';
-  ctx.beginPath(); ctx.ellipse(c.x, c.y + bob, 7, 11, 0.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7d8f3a';
-  ctx.beginPath(); ctx.ellipse(c.x - 6, c.y + 7 + bob, 5, 8, -0.7, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,243,214,0.8)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(c.x, c.y + bob, 14, 0, Math.PI * 2); ctx.stroke();
+  const x = GR.wx(c.x), z = GR.wz(c.y);
+  const bob = Math.sin(time * 3 + c.x * 0.1) * 2.5;
+  GR.sph(x, 12 + bob, z, 11, 19, 11, [0.96, 0.74, 0.16]);
+  GR.sph(x, 12 + bob, z, 7, 15, 7, [1.0, 0.82, 0.25]);
+  GR.drawGeo(GR.geo.cone, GR.mModel(x - 5, 7 + bob, z, 0, 9, 12, 5, 0, 0.7), [0.42, 0.50, 0.18], 0);
+  GR.drawGeo(GR.geo.cone, GR.mModel(x + 5, 7 + bob, z, 0, 9, 12, 5, 0, -0.7), [0.46, 0.54, 0.20], 0);
+  const sp = 0.5 + 0.5 * Math.sin(time * 6 + c.x);
+  GR.sph(x + 9, 22 + bob, z, 3.4, 3.4, 3.4, [1, 0.95, 0.7]);
+  GR.sph(x - 8, 16 + bob * sp, z + 4, 2.6, 2.6, 2.6, [1, 0.95, 0.7]);
+  GR.blobShadow(x, z, 9);
 };
-GR.drawHazard = function (ctx, hz, time) {
+GR.drawHazard3D = function (hz, time) {
+  const x = GR.wx(hz.x), z = GR.wz(hz.y);
   if (hz.kind === 'oven') {
-    const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-    ctx.fillStyle = 'rgba(255,122,42,' + (0.16 + pulse * 0.12) + ')';
-    ctx.beginPath(); ctx.arc(hz.x, hz.y, 62, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = GR.COLORS.oven; ctx.fillRect(hz.x - 34, hz.y - 30, 68, 60);
-    ctx.fillStyle = GR.COLORS.ovenGlow; ctx.fillRect(hz.x - 22, hz.y - 8, 44, 26);
-    ctx.fillStyle = '#ffd98a'; ctx.fillRect(hz.x - 22, hz.y + 8, 44, 4);
-    ctx.fillStyle = '#222'; ctx.fillRect(hz.x - 26, hz.y - 24, 52, 6);
-    ctx.fillStyle = '#fff3d6'; ctx.font = 'bold 11px Georgia'; ctx.textAlign = 'center';
-    ctx.fillText('OVEN', hz.x, hz.y + 46);
-  } else { // knife trap: sweeping carving knife
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
+    GR.box(x, 26, z, 78, 52, 58, [0.30, 0.30, 0.34], 0, 0, GR.tex.metal, 0.7);
+    GR.box(x, 56, z, 84, 8, 64, [0.22, 0.22, 0.26], 0, 0, GR.tex.metal, 0.7);
+    GR.box(x, 24, z + 30, 52, 30, 3, [1.0, 0.42 + pulse * 0.2, 0.08], 0, 1.6 + pulse * 0.7);
+    GR.box(x, 24, z + 32, 44, 5, 2, [1.0, 0.85, 0.45], 0, 2.2);
+    GR.box(x, 42, z + 31, 60, 5, 4, [0.85, 0.87, 0.90], 0, 0, GR.tex.metal, 0.9);
+    for (let i = 0; i < 4; i++) GR.cyl(x - 24 + i * 16, 49, z + 31, 5, 4, 5, [0.15, 0.15, 0.17], 0, Math.PI / 2);
+    GR.cyl(x - 22, 66, z - 12, 13, 3, 13, [0.12, 0.12, 0.14]);
+    GR.cyl(x + 20, 66, z + 10, 15, 3, 15, [0.12, 0.12, 0.14]);
+    GR.sph(x + 20, 70, z + 10, 12, 7, 12, [0.75, 0.78, 0.83]);
+    const gl = GR.gl;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    GR.drawGeo(GR.geo.quad, GR.mModel(x, 1.2, z + 18, 0, 150 + pulse * 18, 1, 120), [1.0, 0.45, 0.12], 0.9, null, 0, 0.30, 1);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    GR.blobShadow(x, z, 48);
+  } else {
     const a = Math.sin(time * 1.6 + hz.phase) * 0.9;
-    ctx.strokeStyle = 'rgba(200,60,40,0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(hz.x, hz.y, 54, -0.9, 0.9); ctx.stroke();
-    ctx.save();
-    ctx.translate(hz.x, hz.y); ctx.rotate(a);
-    ctx.fillStyle = '#d9dee6';
-    ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(54, 0); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6b3a12'; ctx.fillRect(-14, -3, 14, 6);
-    ctx.restore();
-    ctx.fillStyle = '#4a4a52';
-    ctx.beginPath(); ctx.arc(hz.x, hz.y, 6, 0, Math.PI * 2); ctx.fill();
+    GR.cyl(x, 7, z, 16, 14, 16, [0.28, 0.28, 0.32], 0, 0);
+    GR.box(x, 3, z, 30, 5, 30, [0.45, 0.30, 0.15], 0, 0, GR.tex.wood);
+    const gl = GR.gl;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    GR.drawGeo(GR.geo.quad, GR.mModel(x, 1.0, z, 0, 118, 1, 118), [0.85, 0.25, 0.15], 0.35, null, 0, 0.22, 1);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    GR.box(x + ca * 26, 13, z + sa * 26, 46, 2, 6.5, [0.88, 0.91, 0.96], -a, 0.15, GR.tex.metal, 1.4);
+    GR.box(x + ca * 50, 13, z + sa * 50, 8, 1.6, 3, [0.95, 0.97, 1.0], -a, 0.2, GR.tex.metal, 1.6);
+    GR.box(x - ca * 10, 13, z - sa * 10, 18, 5, 6, [0.35, 0.19, 0.07], -a, 0, GR.tex.wood);
+    GR.blobShadow(x, z, 20);
   }
 };
-GR.drawExit = function (ctx, stage, time) {
+GR.drawExit3D = function (stage, time) {
   const e = stage.exit;
-  const glow = 0.5 + 0.5 * Math.sin(time * 3);
-  ctx.fillStyle = 'rgba(125,200,90,' + (0.35 + glow * 0.25) + ')';
-  ctx.fillRect(e.x, e.y, e.w, e.h);
-  ctx.strokeStyle = '#3f7a26'; ctx.lineWidth = 3; ctx.strokeRect(e.x, e.y, e.w, e.h);
-  ctx.save();
-  ctx.translate(e.x + e.w / 2, e.y + e.h / 2); ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = '#274d16'; ctx.font = 'bold 13px Georgia'; ctx.textAlign = 'center';
-  ctx.fillText(e.label, 0, 4);
-  ctx.restore();
+  const x = GR.wx(e.x + e.w / 2), z = GR.wz(e.y + e.h / 2);
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3);
+  GR.box(x, 34, z - e.h / 2, 10, 68, 10, [0.45, 0.29, 0.13], 0, 0, GR.tex.wood);
+  GR.box(x, 34, z + e.h / 2, 10, 68, 10, [0.45, 0.29, 0.13], 0, 0, GR.tex.wood);
+  GR.box(x, 72, z, 12, 10, e.h + 16, [0.52, 0.34, 0.16], 0, 0, GR.tex.wood);
+  const gl = GR.gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  GR.drawGeo(GR.geo.quad, GR.mModel(x, 30, z, Math.PI / 2, e.h, 60, 1, 0, Math.PI / 2), [0.45, 0.85, 0.35], 0.8 + pulse * 0.5, null, 0, 0.4, 0);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  GR.sph(x, 84 + Math.sin(time * 4) * 2, z, 9, 9, 9, [0.55, 0.95, 0.40]);
 };
-GR.drawTurkey = function (ctx, t, time) {
-  ctx.save();
-  ctx.translate(t.x, t.y);
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  ctx.beginPath(); ctx.ellipse(2, 12, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.translate(0, -(t.jumpZ || 0)); // airborne hop lifts the body, shadow stays
-  ctx.rotate(t.angle);
-  // Tail fan
-  ctx.fillStyle = GR.COLORS.turkeyTail;
-  for (let i = -2; i <= 2; i++) {
-    ctx.save(); ctx.rotate(i * 0.32);
-    ctx.beginPath(); ctx.ellipse(-17, 0, 13, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+
+// --- characters ---
+GR.drawTurkey3D = function (t, time) {
+  const x = GR.wx(t.x), z = GR.wz(t.y);
+  const jump = t.jumpZ || 0;
+  GR.blobShadow(x, z, 20 - Math.min(8, jump * 0.2));
+  const ry = -t.angle;
+  const squash = t.airborne ? 1 + Math.sin(Math.min(1, jump / 30) * Math.PI) * 0.12 : 1;
+  const bob = Math.abs(Math.sin(t.runPhase)) * 2.2;
+  const baseY = 13 + jump * 0.9 + bob;
+  // Tail fan: layered feathers.
+  for (let i = -3; i <= 3; i++) {
+    const a = ry + i * 0.30;
+    const fx = x - Math.cos(t.angle) * 20 - Math.sin(t.angle) * i * 4.5;
+    const fz = z - Math.sin(t.angle) * 20 + Math.cos(t.angle) * i * 4.5;
+    GR.drawGeo(GR.geo.box, GR.mModel(fx, baseY + 11 + (3 - Math.abs(i)) * 1.8, fz, a, 26, 13 - Math.abs(i), 2.4, -0.85), i % 2 ? [0.42, 0.26, 0.12] : [0.55, 0.34, 0.16], 0);
+    GR.sph(fx - Math.cos(t.angle) * 13, baseY + 15 + (3 - Math.abs(i)) * 1.6, fz - Math.sin(t.angle) * 13, 6, 6, 3, [0.85, 0.60, 0.25], a);
   }
-  // Legs (animated)
-  ctx.strokeStyle = '#e08a35'; ctx.lineWidth = 2.5;
-  const lp = Math.sin(t.runPhase) * 6;
-  ctx.beginPath(); ctx.moveTo(-2, 6); ctx.lineTo(-2 + lp, 13); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(-2 - lp, -13); ctx.stroke();
-  // Body
-  ctx.fillStyle = GR.COLORS.turkeyBody;
-  ctx.beginPath(); ctx.ellipse(0, 0, 16, 11, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#a8763e';
-  ctx.beginPath(); ctx.ellipse(-1, -4, 9, 4.5, -0.3, 0, Math.PI * 2); ctx.fill();
-  // Head + beak + wattle
-  ctx.fillStyle = '#c9d6e8';
-  ctx.beginPath(); ctx.arc(15, 0, 6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f2a230';
-  ctx.beginPath(); ctx.moveTo(20, -2.5); ctx.lineTo(27, 0); ctx.lineTo(20, 2.5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#d63a2e';
-  ctx.beginPath(); ctx.ellipse(17, 5, 2.5, 4, 0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#222';
-  ctx.beginPath(); ctx.arc(16.5, -2, 1.4, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  if (t.hidden) {
-    ctx.fillStyle = 'rgba(255,243,214,0.95)'; ctx.font = 'bold 12px Georgia'; ctx.textAlign = 'center';
-    ctx.fillText('hidden', t.x, t.y - 26);
-  }
+  // Legs with run cycle.
+  const lp = Math.sin(t.runPhase) * 7;
+  const fx2 = Math.cos(t.angle), fz2 = Math.sin(t.angle);
+  GR.box(x + fx2 * lp * 0.4 - fz2 * 6, 6 + jump * 0.9, z + fz2 * lp * 0.4 + fx2 * 6, 3, 13, 3, [0.90, 0.55, 0.18], ry, 0);
+  GR.box(x - fx2 * lp * 0.4 + fz2 * 6, 6 + jump * 0.9, z - fz2 * lp * 0.4 - fx2 * 6, 3, 13, 3, [0.90, 0.55, 0.18], ry, 0);
+  // Body: layered feathered spheres.
+  GR.sph(x, baseY, z, 40 * squash, 30 / squash, 30, [0.50, 0.33, 0.16], ry);
+  GR.sph(x - fx2 * 3, baseY + 5, z - fz2 * 3, 30, 20, 24, [0.62, 0.42, 0.20], ry);
+  GR.sph(x + fx2 * 6, baseY + 2, z + fz2 * 6, 24, 18, 20, [0.56, 0.37, 0.18], ry);
+  // Wings.
+  const flap = t.airborne ? Math.sin(time * 26) * 0.55 : Math.sin(t.runPhase) * 0.18;
+  GR.drawGeo(GR.geo.box, GR.mModel(x - fz2 * 15, baseY + 3, z + fx2 * 15, ry, 20, 4, 12, 0, flap), [0.44, 0.28, 0.13], 0);
+  GR.drawGeo(GR.geo.box, GR.mModel(x + fz2 * 15, baseY + 3, z - fx2 * 15, ry, 20, 4, 12, 0, -flap), [0.44, 0.28, 0.13], 0);
+  // Neck, head, beak, wattle, eyes.
+  const hx = x + fx2 * 19, hz = z + fz2 * 19;
+  GR.cyl(hx - fx2 * 4, baseY + 8, hz - fz2 * 4, 8, 14, 8, [0.72, 0.78, 0.86], ry, 0.5);
+  GR.sph(hx, baseY + 15, hz, 13, 12, 12, [0.78, 0.84, 0.92]);
+  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 9, baseY + 14, hz + fz2 * 9, ry, 13, 5, 5, 0, -Math.PI / 2), [0.96, 0.62, 0.16], 0);
+  GR.sph(hx + fx2 * 3, baseY + 8, hz + fz2 * 3, 5, 9, 5, [0.84, 0.20, 0.16]);
+  GR.sph(hx - fz2 * 5, baseY + 17, hz + fx2 * 5, 2.6, 2.6, 2.6, [0.08, 0.08, 0.08]);
+  GR.sph(hx + fz2 * 5, baseY + 17, hz - fx2 * 5, 2.6, 2.6, 2.6, [0.08, 0.08, 0.08]);
+  if (t.hidden) GR.sph(x, baseY + 30 + Math.sin(time * 4) * 1.5, z, 5, 5, 5, [0.55, 0.85, 0.40]);
 };
-GR.drawFarmer = function (ctx, f, time) {
-  // Vision cone
-  ctx.save();
-  ctx.translate(f.x, f.y); ctx.rotate(f.angle);
-  const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, f.visionRange);
+GR.drawFarmer3D = function (f, time) {
+  const x = GR.wx(f.x), z = GR.wz(f.y);
+  // Vision cone on the ground.
+  const gl = GR.gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   const hot = f.mode === 'chase';
-  grad.addColorStop(0, hot ? 'rgba(255,80,50,0.30)' : 'rgba(255,220,120,0.26)');
-  grad.addColorStop(1, 'rgba(255,220,120,0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath(); ctx.moveTo(0, 0);
-  ctx.arc(0, 0, f.visionRange, -f.visionHalfAngle, f.visionHalfAngle);
-  ctx.closePath(); ctx.fill();
-  ctx.restore();
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  ctx.beginPath(); ctx.ellipse(2, 13, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.rotate(f.angle);
-  const lp = Math.sin(f.runPhase) * 5;
-  ctx.strokeStyle = '#3a4a6b'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(-3 + lp, 13); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(-3 - lp, -13); ctx.stroke();
-  ctx.fillStyle = GR.COLORS.farmerShirt;
-  ctx.beginPath(); ctx.ellipse(0, 0, 14, 11, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#8a3324';
-  ctx.beginPath(); ctx.ellipse(-2, 0, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
-  // Pitchfork
-  ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(6, 10); ctx.lineTo(26, 14); ctx.stroke();
-  ctx.strokeStyle = '#c9d2de'; ctx.lineWidth = 2;
-  for (const dy of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(26, 14 + dy); ctx.lineTo(34, 14 + dy); ctx.stroke(); }
-  // Head + hat
-  ctx.fillStyle = '#f2c49b';
-  ctx.beginPath(); ctx.arc(10, 0, 6.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = GR.COLORS.farmerHat;
-  ctx.beginPath(); ctx.ellipse(10, 0, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d9b45e';
-  ctx.beginPath(); ctx.arc(10, 0, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  if (f.mode === 'chase') {
-    ctx.fillStyle = '#d63a2e'; ctx.font = 'bold 20px Georgia'; ctx.textAlign = 'center';
-    ctx.fillText('!', f.x, f.y - 26);
-  } else if (f.mode === 'search') {
-    ctx.fillStyle = '#e08a35'; ctx.font = 'bold 18px Georgia'; ctx.textAlign = 'center';
-    ctx.fillText('?', f.x, f.y - 26);
+  const steps = 10;
+  for (let i = 0; i < steps; i++) {
+    const a0 = f.angle - f.visionHalfAngle + (2 * f.visionHalfAngle) * i / steps;
+    const a1 = f.angle - f.visionHalfAngle + (2 * f.visionHalfAngle) * (i + 1) / steps;
+    const mx = x + Math.cos((a0 + a1) / 2) * f.visionRange * 0.5;
+    const mz = z + Math.sin((a0 + a1) / 2) * f.visionRange * 0.5;
+    GR.drawGeo(GR.geo.quad, GR.mModel(mx, 1.4, mz, -(a0 + a1) / 2, f.visionRange, 1, f.visionRange * (a1 - a0) * 1.05), hot ? [1.0, 0.32, 0.16] : [1.0, 0.80, 0.36], hot ? 0.30 : 0.20, null, 0, hot ? 0.42 : 0.30, 0);
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  GR.blobShadow(x, z, 19);
+  const ry = -f.angle;
+  const fx = Math.cos(f.angle), fz = Math.sin(f.angle);
+  const lean = f.mode === 'chase' ? 0.16 : 0.05;
+  const lp = Math.sin(f.runPhase) * 8;
+  // Legs + boots.
+  GR.box(x + fx * lp * 0.45 - fz * 6, 10, z + fz * lp * 0.45 + fx * 6, 6, 21, 6, [0.20, 0.27, 0.42], ry, 0);
+  GR.box(x - fx * lp * 0.45 + fz * 6, 10, z - fz * lp * 0.45 - fx * 6, 6, 21, 6, [0.20, 0.27, 0.42], ry, 0);
+  GR.box(x + fx * (lp * 0.45 + 3) - fz * 6, 2.5, z + fz * (lp * 0.45 + 3) + fx * 6, 10, 5, 6, [0.16, 0.10, 0.05], ry, 0);
+  GR.box(x - fx * (lp * 0.45 - 3) + fz * 6, 2.5, z - fz * (lp * 0.45 - 3) - fx * 6, 10, 5, 6, [0.16, 0.10, 0.05], ry, 0);
+  // Overalls torso + shirt arms.
+  GR.drawGeo(GR.geo.box, GR.mModel(x + fx * 3, 31, z + fz * 3, ry, 20, 24, 15, 0, lean), [0.24, 0.32, 0.50], 0);
+  GR.drawGeo(GR.geo.box, GR.mModel(x + fx * 4, 40, z + fz * 4, ry, 21, 9, 16, 0, lean), [0.72, 0.27, 0.18], 0);
+  const armSwing = Math.sin(f.runPhase) * 0.4;
+  GR.drawGeo(GR.geo.box, GR.mModel(x - fz * 13 + fx * 4, 32, z + fx * 13 + fz * 4, ry, 18, 6, 6, 0, armSwing), [0.72, 0.27, 0.18], 0);
+  GR.drawGeo(GR.geo.box, GR.mModel(x + fz * 13 + fx * 8, 32, z - fx * 13 + fz * 8, ry, 20, 6, 6, 0, -0.5), [0.72, 0.27, 0.18], 0);
+  // Pitchfork in the forward hand.
+  const px = x + fx * 22 + fz * 10, pz = z + fz * 22 - fx * 10;
+  GR.drawGeo(GR.geo.box, GR.mModel(px, 26, pz, ry, 34, 3, 3, 0, -0.35), [0.45, 0.29, 0.13], 0, GR.tex.wood);
+  for (let i = -1; i <= 1; i++) GR.box(px + fx * 18 - fz * i * 4, 31, pz + fz * 18 + fx * i * 4, 10, 2, 2, [0.85, 0.88, 0.93], ry, 0.1, GR.tex.metal, 1.2);
+  // Head, face, hat.
+  const hx = x + fx * 6, hz = z + fz * 6;
+  GR.sph(hx, 50, hz, 15, 16, 15, [0.95, 0.76, 0.60]);
+  GR.sph(hx + fx * 6 - fz * 3.5, 51, hz + fz * 6 + fx * 3.5, 2.4, 2.4, 2.4, [0.10, 0.08, 0.06]);
+  GR.sph(hx + fx * 6 + fz * 3.5, 51, hz + fz * 6 - fx * 3.5, 2.4, 2.4, 2.4, [0.10, 0.08, 0.06]);
+  GR.sph(hx + fx * 7, 47, hz + fz * 7, 4, 3, 4, [0.90, 0.66, 0.48]);
+  GR.box(hx + fx * 6, 44.5, hz + fz * 6, 7, 2.5, 5, [0.35, 0.20, 0.10], ry, 0);
+  GR.cyl(hx, 57, hz, 24, 3, 24, [0.90, 0.78, 0.45], 0, 0);
+  GR.cyl(hx, 61, hz, 14, 7, 14, [0.84, 0.70, 0.38], 0, 0);
+  // Alert indicator.
+  if (f.mode === 'chase' || f.mode === 'search') {
+    const by = 76 + Math.sin(time * 6) * 2;
+    GR.sph(x, by, z, 13, 13, 4, f.mode === 'chase' ? [0.92, 0.22, 0.16] : [0.95, 0.62, 0.18]);
+    GR.box(x, by + 1, z + 2.4, 3, 7, 1.5, [1, 1, 1], 0, 0.6);
+    GR.box(x, by - 4, z + 2.4, 3, 2.5, 1.5, [1, 1, 1], 0, 0.6);
   }
 };
-GR.drawLeaves = function (ctx, leaves) {
-  for (const l of leaves) {
-    ctx.save();
-    ctx.translate(l.x, l.y); ctx.rotate(l.rot);
-    ctx.fillStyle = l.color;
-    ctx.beginPath(); ctx.ellipse(0, 0, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+// --- particles: dust, feathers, sparkles, drifting leaves ---
+GR.stepParticles = function (turkey, farmer, leaves, dt, time) {
+  const P = GR.particles;
+  const speed = Math.hypot(turkey.vx || 0, turkey.vy || 0);
+  if (speed > 200 && !turkey.airborne && Math.random() < 0.75) {
+    P.push({ x: GR.wx(turkey.x) + (Math.random() - 0.5) * 12, y: 3, z: GR.wz(turkey.y) + (Math.random() - 0.5) * 12,
+      vx: -turkey.vx * 0.12, vy: 14 + Math.random() * 12, vz: -turkey.vy * 0.12, life: 0.55, size: 5 + Math.random() * 5, col: [0.80, 0.68, 0.45], grav: -6 });
   }
+  if (farmer.mode === 'chase' && Math.random() < 0.4) {
+    P.push({ x: GR.wx(farmer.x), y: 3, z: GR.wz(farmer.y), vx: (Math.random() - 0.5) * 16, vy: 12, vz: (Math.random() - 0.5) * 16, life: 0.45, size: 4.5, col: [0.78, 0.66, 0.44], grav: -6 });
+  }
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i];
+    p.life -= dt;
+    if (p.life <= 0) { P.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.vy += (p.grav || 0) * dt;
+    if (p.y < 1.5) p.y = 1.5;
+  }
+  if (P.length > 220) P.splice(0, P.length - 220);
+};
+GR.burstFeathers = function (turkey) {
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2;
+    GR.particles.push({ x: GR.wx(turkey.x), y: 16, z: GR.wz(turkey.y),
+      vx: Math.cos(a) * (24 + Math.random() * 40), vy: 30 + Math.random() * 36, vz: Math.sin(a) * (24 + Math.random() * 40),
+      life: 0.8 + Math.random() * 0.5, size: 4 + Math.random() * 3, col: i % 3 ? [0.55, 0.36, 0.17] : [0.85, 0.62, 0.28], grav: -55 });
+  }
+};
+GR.drawParticles = function (leaves, time) {
+  for (const p of GR.particles) GR.sph(p.x, p.y, p.z, p.size, p.size * 0.7, p.size, p.col);
+  for (const l of leaves) {
+    const y = 26 + Math.sin(time * 1.3 + l.x * 0.05) * 16 + (l.y % 40);
+    GR.drawGeo(GR.geo.box, GR.mModel(GR.wx(l.x), y, GR.wz(l.y), l.rot, 7, 1.2, 4.5, l.rot * 0.7), [0.85, 0.48, 0.16], 0.08);
+  }
+};
+// --- camera + frame ---
+GR.updateCamera = function (turkey, farmer, mode, time) {
+  if (GR.camOverride) { GR.cam = GR.camOverride; return; }
+  const tx = GR.wx(turkey.x), tz = GR.wz(turkey.y);
+  if (mode === 'title') {
+    const a = time * 0.12;
+    GR.cam = { x: Math.sin(a) * 330, y: 165, z: Math.cos(a) * 330, tx: 0, ty: 18, tz: 0 };
+    return;
+  }
+  const fx = Math.cos(turkey.angle), fz = Math.sin(turkey.angle);
+  const want = {
+    x: tx - fx * 175, y: 138, z: tz - fz * 175,
+    tx: tx + fx * 55, ty: 14, tz: tz + fz * 55
+  };
+  const k = 0.09;
+  for (const key of ['x', 'y', 'z', 'tx', 'ty', 'tz']) GR.cam[key] += (want[key] - GR.cam[key]) * k;
+};
+GR.render3D = function (state, stage, turkey, farmer, leaves) {
+  const gl = GR.gl;
+  if (!gl) return;
+  const canvas = gl.canvas;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.99, 0.76, 0.45, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const time = state.time;
+  const dt = Math.min(0.05, Math.max(0, time - GR.lastT));
+  GR.lastT = time;
+  GR.updateCamera(turkey, farmer, state.mode, time);
+  const asp = canvas.width / canvas.height;
+  GR.vp = GR.mMul(GR.mPersp(0.96, asp, 2, 2600), GR.mLook(GR.cam.x, GR.cam.y, GR.cam.z, GR.cam.tx, GR.cam.ty, GR.cam.tz));
+  gl.uniform3fv(GR.loc.cam, [GR.cam.x, GR.cam.y, GR.cam.z]);
+  GR.drawGround3D(stage);
+  GR.drawBackdrop(stage);
+  GR.drawExit3D(stage, time);
+  for (const h of stage.hides) GR.drawHide3D(h, turkey.hidden && GR.dist(turkey.x, turkey.y, h.x, h.y) < h.r, time);
+  for (const o of stage.obstacles) GR.drawObstacle3D(o);
+  for (const c of stage.corn) GR.drawCorn3D(c, time);
+  for (const hz of stage.hazards) GR.drawHazard3D(hz, time);
+  GR.drawFarmer3D(farmer, time);
+  GR.drawTurkey3D(turkey, time);
+  GR.stepParticles(turkey, farmer, leaves, dt, time);
+  GR.drawParticles(leaves, time);
 };
