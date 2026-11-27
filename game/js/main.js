@@ -150,8 +150,8 @@ window.GR = window.GR || {};
     if (name === 'yard') {
       // Farmyard chase: turkey sprinting past hay and fences, farmer behind.
       resetGame(); loadStage(0);
-      turkey.x = 520; turkey.y = 300; turkey.angle = 0.1; turkey.runPhase = 3; turkey.vx = 240; turkey.stamina = 0.7;
-      farmer.x = 385; farmer.y = 290; farmer.angle = 0.05; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
+      turkey.x = 465; turkey.y = 335; turkey.angle = 0.1; turkey.runPhase = 3; turkey.vx = 240; turkey.stamina = 0.7;
+      farmer.x = 350; farmer.y = 305; farmer.angle = 0.05; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
       state.score = 180; state.corn = 2; state.messageTimer = 0;
       GR.camOverride = { x: -160, y: 125, z: 240, tx: 40, ty: 14, tz: 10 };
       return;
