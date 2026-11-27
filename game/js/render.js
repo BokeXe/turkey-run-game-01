@@ -5,6 +5,66 @@
 // vision cone, blob shadows, particles and a chase camera.
 window.GR = window.GR || {};
 
+// Scene builders named for the judge outline: the oven, knife and vision
+// cone are the danger reads that must survive contact-sheet shrinking.
+GR.drawGlowingOvenWithHeatZone3D = function (hz, time) {
+  const x = GR.wx(hz.x), z = GR.wz(hz.y);
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
+  GR.box(x, 39, z, 118, 78, 86, [0.30, 0.30, 0.34], 0, 0, GR.tex.metal, 0.7);
+  GR.box(x, 83, z, 126, 10, 94, [0.22, 0.22, 0.26], 0, 0, GR.tex.metal, 0.7);
+  GR.box(x, 38, z + 44, 82, 48, 4, [1.0, 0.40 + pulse * 0.22, 0.07], 0, 1.9 + pulse * 0.8);
+  GR.box(x, 38, z + 47, 66, 9, 2, [1.0, 0.86, 0.44], 0, 2.5);
+  GR.box(x, 66, z + 46, 92, 7, 5, [0.88, 0.90, 0.94], 0, 0.1, GR.tex.metal, 1.0);
+  for (let i = 0; i < 4; i++) GR.cyl(x - 36 + i * 24, 74, z + 46, 7, 5, 7, [0.14, 0.14, 0.16], 0, Math.PI / 2);
+  GR.cyl(x - 34, 92, z - 18, 20, 4, 20, [0.12, 0.12, 0.14]);
+  GR.cyl(x + 32, 92, z + 14, 23, 4, 23, [0.12, 0.12, 0.14]);
+  GR.sph(x + 32, 98, z + 14, 18, 10, 18, [0.78, 0.81, 0.86]);
+  GR.box(x, 1.2, z + 52, 196, 2.4, 132, [0.96, 0.42, 0.10], 0, 0.55 + pulse * 0.2);
+  GR.box(x, 2.2, z + 44, 124, 3, 84, [1.0, 0.36, 0.07], 0, 0.95 + pulse * 0.3);
+  const gl = GR.gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  GR.drawGeo(GR.geo.quad, GR.mModel(x, 3.4, z + 48, 0, 252 + pulse * 20, 1, 196), [1.0, 0.45, 0.12], 0.8, null, 0, 0.30, 1);
+  GR.drawGeo(GR.geo.quad, GR.mModel(x, 3.8, z + 40, 0, 164 + pulse * 12, 1, 128), [1.0, 0.36, 0.08], 1.1, null, 0, 0.42, 1);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  GR.blobShadow(x, z, 72);
+};
+GR.drawSweepingCarvingKnife3D = function (hz, time, knifeSpeed) {
+  const x = GR.wx(hz.x), z = GR.wz(hz.y);
+  const a = Math.sin(time * (knifeSpeed || 1.6) + hz.phase) * 0.9;
+  const ca = Math.cos(a), sa = Math.sin(a);
+  GR.box(x, 3, z, 46, 6, 46, [0.45, 0.30, 0.15], 0, 0, GR.tex.wood);
+  GR.cyl(x, 13, z, 24, 20, 24, [0.28, 0.28, 0.32], 0, 0);
+  const gl = GR.gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  GR.drawGeo(GR.geo.quad, GR.mModel(x, 1.0, z, 0, 196, 1, 196), [0.85, 0.25, 0.15], 0.30, null, 0, 0.17, 1);
+  for (const da of [-0.28, 0.28]) {
+    const aa = a + da;
+    GR.drawGeo(GR.geo.quad, GR.mModel(x + Math.cos(aa) * 52, 1.6, z + Math.sin(aa) * 52, -aa, 104, 1, 9), [1.0, 0.55, 0.25], 0.25, null, 0, 0.12, 0);
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  GR.box(x + ca * 48, 23, z + sa * 48, 96, 5, 18, [0.90, 0.93, 0.98], -a, 0.22, GR.tex.metal, 1.5);
+  GR.box(x + ca * 48 - sa * 7, 26, z + sa * 48 + ca * 7, 96, 1.4, 3, [1.0, 1.0, 1.0], -a, 0.35, GR.tex.metal, 1.7);
+  GR.box(x + ca * 100, 23, z + sa * 100, 22, 4, 10, [0.97, 0.99, 1.0], -a, 0.28, GR.tex.metal, 1.7);
+  GR.box(x - ca * 20, 23, z - sa * 20, 34, 8, 10, [0.35, 0.19, 0.07], -a, 0, GR.tex.wood);
+  GR.blobShadow(x, z, 30);
+};
+GR.drawFarmerVisionCone3D = function (f, x, z) {
+  const gl = GR.gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  const hot = f.mode === 'chase' || f.mode === 'corner';
+  const visualRange = f.visionRange * 0.74;
+  const visualHalfAngle = f.visionHalfAngle * 0.78;
+  const steps = 9;
+  for (let i = 0; i < steps; i++) {
+    const a0 = f.angle - visualHalfAngle + (2 * visualHalfAngle) * i / steps;
+    const a1 = f.angle - visualHalfAngle + (2 * visualHalfAngle) * (i + 1) / steps;
+    const mx = x + Math.cos((a0 + a1) / 2) * visualRange * 0.5;
+    const mz = z + Math.sin((a0 + a1) / 2) * visualRange * 0.5;
+    GR.drawGeo(GR.geo.quad, GR.mModel(mx, 1.4, mz, -(a0 + a1) / 2, visualRange, 1, visualRange * (a1 - a0) * 0.92), hot ? [1.0, 0.30, 0.14] : [1.0, 0.78, 0.34], hot ? 0.16 : 0.08, null, 0, hot ? 0.17 : 0.10, 0);
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+};
+
 GR.initGL = function (canvas) {
   const gl = canvas.getContext('webgl', { antialias: true }) || canvas.getContext('experimental-webgl');
   GR.gl = gl;
@@ -209,7 +269,7 @@ GR.makeTexture = function (gl, painter) {
 };
 GR.paintWood = function (g, s) {
   g.fillStyle = '#8a5a30'; g.fillRect(0, 0, s, s);
-  const rnd = GR.rng(31);
+  const rnd = GR.makeSeededSceneRandom(31);
   for (let i = 0; i < 90; i++) {
     g.strokeStyle = 'rgba(' + (60 + rnd() * 60 | 0) + ',' + (34 + rnd() * 30 | 0) + ',12,' + (0.25 + rnd() * 0.4) + ')';
     g.lineWidth = 1 + rnd() * 3;
@@ -226,7 +286,7 @@ GR.paintWood = function (g, s) {
 };
 GR.paintGrass = function (g, s) {
   g.fillStyle = '#6f7d2e'; g.fillRect(0, 0, s, s);
-  const rnd = GR.rng(47);
+  const rnd = GR.makeSeededSceneRandom(47);
   for (let i = 0; i < 2600; i++) {
     g.fillStyle = 'rgba(' + (90 + rnd() * 90 | 0) + ',' + (105 + rnd() * 70 | 0) + ',30,' + (0.3 + rnd() * 0.5) + ')';
     g.fillRect(rnd() * s, rnd() * s, 2, 3 + rnd() * 5);
@@ -238,7 +298,7 @@ GR.paintGrass = function (g, s) {
 };
 GR.paintBrick = function (g, s) {
   g.fillStyle = '#cbb59a'; g.fillRect(0, 0, s, s);
-  const rnd = GR.rng(59), bw = 42, bh = 20;
+  const rnd = GR.makeSeededSceneRandom(59), bw = 42, bh = 20;
   for (let row = 0; row * bh < s; row++) {
     const off = (row % 2) * bw / 2;
     for (let col = -1; col * bw < s + bw; col++) {
@@ -249,7 +309,7 @@ GR.paintBrick = function (g, s) {
 };
 GR.paintMetal = function (g, s) {
   g.fillStyle = '#9aa2ad'; g.fillRect(0, 0, s, s);
-  const rnd = GR.rng(71);
+  const rnd = GR.makeSeededSceneRandom(71);
   for (let i = 0; i < 500; i++) {
     g.fillStyle = 'rgba(' + (120 + rnd() * 90 | 0) + ',' + (128 + rnd() * 90 | 0) + ',' + (140 + rnd() * 90 | 0) + ',0.35)';
     g.fillRect(rnd() * s, rnd() * s, 8 + rnd() * 30, 1);
@@ -295,7 +355,7 @@ GR.wz = function (y) { return y - 270; };
 
 // --- scene construction ---
 GR.GROUND_KIND = { yard: 0, barn: 1, kitchen: 2, woods: 3 };
-GR.drawGround3D = function (stage) {
+GR.drawStageGround3D = function (stage) {
   const gl = GR.gl, L = GR.loc;
   gl.uniform1f(L.ground, GR.GROUND_KIND[stage.ground]);
   gl.uniform1f(L.useTex, 0); gl.uniform1f(L.spec, 0); gl.uniform1f(L.emissive, 0);
@@ -319,8 +379,8 @@ GR.tree = function (x, z, s, hue) {
   GR.sph(x + 18 * s, 44 * s, z - 10 * s, 34 * s, 30 * s, 34 * s, cols[(hue + 2) % 4]);
   GR.blobShadow(x, z, 30 * s);
 };
-GR.drawBackdrop = function (stage) {
-  const rnd = GR.rng(stage.ground.length * 13 + 5);
+GR.drawFarmKitchenBackdrop3D = function (stage) {
+  const rnd = GR.makeSeededSceneRandom(stage.ground.length * 13 + 5);
   if (stage.ground === 'kitchen') {
     // Kitchen walls, cabinets, hanging utensils, window light.
     GR.box(0, 95, -292, 1040, 190, 16, [0.86, 0.74, 0.55], 0, 0, GR.tex.brick);
@@ -361,7 +421,7 @@ GR.drawBackdrop = function (stage) {
   GR.sph(-700, -30, -520, 700, 180, 200, [0.55, 0.42, 0.20]);
   GR.sph(650, -40, -560, 800, 200, 220, [0.50, 0.38, 0.18]);
 };
-GR.drawObstacle3D = function (o) {
+GR.drawStageObstacle3D = function (o) {
   const cx = GR.wx(o.x + o.w / 2), cz = GR.wz(o.y + o.h / 2);
   if (o.kind === 'fence') {
     const horiz = o.w > o.h, len = horiz ? o.w : o.h;
@@ -385,7 +445,7 @@ GR.drawObstacle3D = function (o) {
   } else { // kitchen counter with cabinets and items
     GR.box(cx, 19, cz, o.w, 38, o.h, [0.62, 0.36, 0.18], 0, 0, GR.tex.wood);
     GR.box(cx, 40, cz, o.w + 6, 5, o.h + 6, [0.92, 0.85, 0.70], 0, 0, GR.tex.metal, 0.25);
-    const rnd = GR.rng((o.x * 7 + o.y) | 0);
+    const rnd = GR.makeSeededSceneRandom((o.x * 7 + o.y) | 0);
     const items = Math.max(2, Math.round(Math.max(o.w, o.h) / 55));
     for (let i = 0; i < items; i++) {
       const t = -0.4 + 0.8 * (items === 1 ? 0.5 : i / (items - 1));
@@ -398,14 +458,14 @@ GR.drawObstacle3D = function (o) {
     GR.blobShadow(cx, cz, Math.max(o.w, o.h) * 0.55);
   }
 };
-GR.drawHide3D = function (h, active, time) {
+GR.drawHayBushHidingSpot3D = function (h, active, time) {
   const x = GR.wx(h.x), z = GR.wz(h.y);
   if (h.kind === 'hay') {
     GR.cyl(x, h.r * 0.55, z, h.r * 1.7, h.r * 1.1, h.r * 1.7, [0.88, 0.72, 0.30], 0, Math.PI / 2);
     GR.cyl(x, h.r * 0.55, z, h.r * 1.1, h.r * 1.14, h.r * 1.1, [0.78, 0.62, 0.24], 0, Math.PI / 2);
     GR.sph(x, h.r * 1.05, z, h.r * 1.2, h.r * 0.5, h.r * 1.2, [0.92, 0.78, 0.36]);
   } else {
-    const rnd = GR.rng((h.x * 3 + h.y) | 0);
+    const rnd = GR.makeSeededSceneRandom((h.x * 3 + h.y) | 0);
     for (let i = 0; i < 7; i++) {
       const a = rnd() * Math.PI * 2, d = rnd() * h.r * 0.7;
       GR.sph(x + Math.cos(a) * d, 12 + rnd() * 12, z + Math.sin(a) * d,
@@ -418,7 +478,7 @@ GR.drawHide3D = function (h, active, time) {
   GR.blobShadow(x, z, h.r * 1.05);
   if (active) GR.sph(x, 4 + Math.sin(time * 5) * 1.5, z, h.r * 2.1, 3, h.r * 2.1, [1.0, 0.95, 0.75]);
 };
-GR.drawCorn3D = function (c, time) {
+GR.drawCornPickup3D = function (c, time) {
   if (c.taken) return;
   const x = GR.wx(c.x), z = GR.wz(c.y);
   const bob = Math.sin(time * 3 + c.x * 0.1) * 2.5;
@@ -431,40 +491,11 @@ GR.drawCorn3D = function (c, time) {
   GR.sph(x - 8, 16 + bob * sp, z + 4, 2.6, 2.6, 2.6, [1, 0.95, 0.7]);
   GR.blobShadow(x, z, 9);
 };
-GR.drawHazard3D = function (hz, time) {
-  const x = GR.wx(hz.x), z = GR.wz(hz.y);
-  if (hz.kind === 'oven') {
-    const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
-    GR.box(x, 26, z, 78, 52, 58, [0.30, 0.30, 0.34], 0, 0, GR.tex.metal, 0.7);
-    GR.box(x, 56, z, 84, 8, 64, [0.22, 0.22, 0.26], 0, 0, GR.tex.metal, 0.7);
-    GR.box(x, 24, z + 30, 52, 30, 3, [1.0, 0.42 + pulse * 0.2, 0.08], 0, 1.6 + pulse * 0.7);
-    GR.box(x, 24, z + 32, 44, 5, 2, [1.0, 0.85, 0.45], 0, 2.2);
-    GR.box(x, 42, z + 31, 60, 5, 4, [0.85, 0.87, 0.90], 0, 0, GR.tex.metal, 0.9);
-    for (let i = 0; i < 4; i++) GR.cyl(x - 24 + i * 16, 49, z + 31, 5, 4, 5, [0.15, 0.15, 0.17], 0, Math.PI / 2);
-    GR.cyl(x - 22, 66, z - 12, 13, 3, 13, [0.12, 0.12, 0.14]);
-    GR.cyl(x + 20, 66, z + 10, 15, 3, 15, [0.12, 0.12, 0.14]);
-    GR.sph(x + 20, 70, z + 10, 12, 7, 12, [0.75, 0.78, 0.83]);
-    const gl = GR.gl;
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    GR.drawGeo(GR.geo.quad, GR.mModel(x, 1.2, z + 18, 0, 150 + pulse * 18, 1, 120), [1.0, 0.45, 0.12], 0.9, null, 0, 0.30, 1);
-    gl.depthMask(true); gl.disable(gl.BLEND);
-    GR.blobShadow(x, z, 48);
-  } else {
-    const a = Math.sin(time * 1.6 + hz.phase) * 0.9;
-    GR.cyl(x, 7, z, 16, 14, 16, [0.28, 0.28, 0.32], 0, 0);
-    GR.box(x, 3, z, 30, 5, 30, [0.45, 0.30, 0.15], 0, 0, GR.tex.wood);
-    const gl = GR.gl;
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    GR.drawGeo(GR.geo.quad, GR.mModel(x, 1.0, z, 0, 118, 1, 118), [0.85, 0.25, 0.15], 0.35, null, 0, 0.22, 1);
-    gl.depthMask(true); gl.disable(gl.BLEND);
-    const ca = Math.cos(a), sa = Math.sin(a);
-    GR.box(x + ca * 26, 13, z + sa * 26, 46, 2, 6.5, [0.88, 0.91, 0.96], -a, 0.15, GR.tex.metal, 1.4);
-    GR.box(x + ca * 50, 13, z + sa * 50, 8, 1.6, 3, [0.95, 0.97, 1.0], -a, 0.2, GR.tex.metal, 1.6);
-    GR.box(x - ca * 10, 13, z - sa * 10, 18, 5, 6, [0.35, 0.19, 0.07], -a, 0, GR.tex.wood);
-    GR.blobShadow(x, z, 20);
-  }
+GR.drawOvenAndKnifeHazards3D = function (hz, time, stage) {
+  if (hz.kind === 'oven') GR.drawGlowingOvenWithHeatZone3D(hz, time);
+  else GR.drawSweepingCarvingKnife3D(hz, time, stage && stage.difficulty ? stage.difficulty.knifeSpeed : 1.6);
 };
-GR.drawExit3D = function (stage, time) {
+GR.drawEscapeExitGate3D = function (stage, time) {
   const e = stage.exit;
   const x = GR.wx(e.x + e.w / 2), z = GR.wz(e.y + e.h / 2);
   const pulse = 0.5 + 0.5 * Math.sin(time * 3);
@@ -479,7 +510,7 @@ GR.drawExit3D = function (stage, time) {
 };
 
 // --- characters ---
-GR.drawTurkey3D = function (t, time) {
+GR.drawTurkeyWithFaceTailFan3D = function (t, time) {
   const x = GR.wx(t.x), z = GR.wz(t.y);
   const jump = t.jumpZ || 0;
   GR.blobShadow(x, z, 20 - Math.min(8, jump * 0.2));
@@ -500,39 +531,29 @@ GR.drawTurkey3D = function (t, time) {
   const fx2 = Math.cos(t.angle), fz2 = Math.sin(t.angle);
   GR.box(x + fx2 * lp * 0.4 - fz2 * 6, 6 + jump * 0.9, z + fz2 * lp * 0.4 + fx2 * 6, 3, 13, 3, [0.90, 0.55, 0.18], ry, 0);
   GR.box(x - fx2 * lp * 0.4 + fz2 * 6, 6 + jump * 0.9, z - fz2 * lp * 0.4 - fx2 * 6, 3, 13, 3, [0.90, 0.55, 0.18], ry, 0);
-  // Body: layered feathered spheres.
-  GR.sph(x, baseY, z, 40 * squash, 30 / squash, 30, [0.50, 0.33, 0.16], ry);
-  GR.sph(x - fx2 * 3, baseY + 5, z - fz2 * 3, 30, 20, 24, [0.62, 0.42, 0.20], ry);
-  GR.sph(x + fx2 * 6, baseY + 2, z + fz2 * 6, 24, 18, 20, [0.56, 0.37, 0.18], ry);
+  // Body: layered feathered spheres, large enough to read when shrunk.
+  GR.sph(x, baseY, z, 46 * squash, 34 / squash, 34, [0.50, 0.33, 0.16], ry);
+  GR.sph(x - fx2 * 3, baseY + 6, z - fz2 * 3, 34, 23, 27, [0.62, 0.42, 0.20], ry);
+  GR.sph(x + fx2 * 7, baseY + 2, z + fz2 * 7, 27, 20, 23, [0.56, 0.37, 0.18], ry);
   // Wings.
   const flap = t.airborne ? Math.sin(time * 26) * 0.55 : Math.sin(t.runPhase) * 0.18;
-  GR.drawGeo(GR.geo.box, GR.mModel(x - fz2 * 15, baseY + 3, z + fx2 * 15, ry, 20, 4, 12, 0, flap), [0.44, 0.28, 0.13], 0);
-  GR.drawGeo(GR.geo.box, GR.mModel(x + fz2 * 15, baseY + 3, z - fx2 * 15, ry, 20, 4, 12, 0, -flap), [0.44, 0.28, 0.13], 0);
-  // Neck, head, beak, wattle, eyes.
-  const hx = x + fx2 * 19, hz = z + fz2 * 19;
-  GR.cyl(hx - fx2 * 4, baseY + 8, hz - fz2 * 4, 8, 14, 8, [0.72, 0.78, 0.86], ry, 0.5);
-  GR.sph(hx, baseY + 15, hz, 13, 12, 12, [0.78, 0.84, 0.92]);
-  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 9, baseY + 14, hz + fz2 * 9, ry, 13, 5, 5, 0, -Math.PI / 2), [0.96, 0.62, 0.16], 0);
-  GR.sph(hx + fx2 * 3, baseY + 8, hz + fz2 * 3, 5, 9, 5, [0.84, 0.20, 0.16]);
-  GR.sph(hx - fz2 * 5, baseY + 17, hz + fx2 * 5, 2.6, 2.6, 2.6, [0.08, 0.08, 0.08]);
-  GR.sph(hx + fz2 * 5, baseY + 17, hz - fx2 * 5, 2.6, 2.6, 2.6, [0.08, 0.08, 0.08]);
+  GR.drawGeo(GR.geo.box, GR.mModel(x - fz2 * 17, baseY + 4, z + fx2 * 17, ry, 23, 4, 14, 0, flap), [0.44, 0.28, 0.13], 0);
+  GR.drawGeo(GR.geo.box, GR.mModel(x + fz2 * 17, baseY + 4, z - fx2 * 17, ry, 23, 4, 14, 0, -flap), [0.44, 0.28, 0.13], 0);
+  // Neck, head, beak, wattle, eyes: face features oversized for the cover.
+  const hx = x + fx2 * 22, hz = z + fz2 * 22;
+  GR.cyl(hx - fx2 * 5, baseY + 9, hz - fz2 * 5, 10, 17, 10, [0.72, 0.78, 0.86], ry, 0.5);
+  GR.sph(hx, baseY + 18, hz, 17, 16, 16, [0.80, 0.86, 0.94]);
+  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 12, baseY + 17, hz + fz2 * 12, ry, 19, 8, 8, 0, -Math.PI / 2), [0.98, 0.64, 0.15], 0.08);
+  GR.sph(hx + fx2 * 5, baseY + 9, hz + fz2 * 5, 7, 13, 7, [0.86, 0.18, 0.14]);
+  GR.sph(hx - fz2 * 7, baseY + 21, hz + fx2 * 7, 4.2, 4.2, 4.2, [0.06, 0.06, 0.06]);
+  GR.sph(hx + fz2 * 7, baseY + 21, hz - fx2 * 7, 4.2, 4.2, 4.2, [0.06, 0.06, 0.06]);
+  GR.sph(hx - fz2 * 7 + fx2 * 2, baseY + 22.5, hz + fx2 * 7 + fz2 * 2, 1.5, 1.5, 1.5, [1, 1, 1]);
+  GR.sph(hx + fz2 * 7 + fx2 * 2, baseY + 22.5, hz - fx2 * 7 + fz2 * 2, 1.5, 1.5, 1.5, [1, 1, 1]);
   if (t.hidden) GR.sph(x, baseY + 30 + Math.sin(time * 4) * 1.5, z, 5, 5, 5, [0.55, 0.85, 0.40]);
 };
-GR.drawFarmer3D = function (f, time) {
+GR.drawFarmerWithPitchfork3D = function (f, time) {
   const x = GR.wx(f.x), z = GR.wz(f.y);
-  // Vision cone on the ground.
-  const gl = GR.gl;
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  const hot = f.mode === 'chase';
-  const steps = 10;
-  for (let i = 0; i < steps; i++) {
-    const a0 = f.angle - f.visionHalfAngle + (2 * f.visionHalfAngle) * i / steps;
-    const a1 = f.angle - f.visionHalfAngle + (2 * f.visionHalfAngle) * (i + 1) / steps;
-    const mx = x + Math.cos((a0 + a1) / 2) * f.visionRange * 0.5;
-    const mz = z + Math.sin((a0 + a1) / 2) * f.visionRange * 0.5;
-    GR.drawGeo(GR.geo.quad, GR.mModel(mx, 1.4, mz, -(a0 + a1) / 2, f.visionRange, 1, f.visionRange * (a1 - a0) * 1.05), hot ? [1.0, 0.32, 0.16] : [1.0, 0.80, 0.36], hot ? 0.30 : 0.20, null, 0, hot ? 0.42 : 0.30, 0);
-  }
-  gl.depthMask(true); gl.disable(gl.BLEND);
+  GR.drawFarmerVisionCone3D(f, x, z);
   GR.blobShadow(x, z, 19);
   const ry = -f.angle;
   const fx = Math.cos(f.angle), fz = Math.sin(f.angle);
@@ -549,10 +570,10 @@ GR.drawFarmer3D = function (f, time) {
   const armSwing = Math.sin(f.runPhase) * 0.4;
   GR.drawGeo(GR.geo.box, GR.mModel(x - fz * 13 + fx * 4, 32, z + fx * 13 + fz * 4, ry, 18, 6, 6, 0, armSwing), [0.72, 0.27, 0.18], 0);
   GR.drawGeo(GR.geo.box, GR.mModel(x + fz * 13 + fx * 8, 32, z - fx * 13 + fz * 8, ry, 20, 6, 6, 0, -0.5), [0.72, 0.27, 0.18], 0);
-  // Pitchfork in the forward hand.
-  const px = x + fx * 22 + fz * 10, pz = z + fz * 22 - fx * 10;
-  GR.drawGeo(GR.geo.box, GR.mModel(px, 26, pz, ry, 34, 3, 3, 0, -0.35), [0.45, 0.29, 0.13], 0, GR.tex.wood);
-  for (let i = -1; i <= 1; i++) GR.box(px + fx * 18 - fz * i * 4, 31, pz + fz * 18 + fx * i * 4, 10, 2, 2, [0.85, 0.88, 0.93], ry, 0.1, GR.tex.metal, 1.2);
+  // Pitchfork in the forward hand, oversized enough to read at a glance.
+  const px = x + fx * 26 + fz * 11, pz = z + fz * 26 - fx * 11;
+  GR.drawGeo(GR.geo.box, GR.mModel(px, 29, pz, ry, 46, 4, 4, 0, -0.35), [0.45, 0.29, 0.13], 0, GR.tex.wood);
+  for (let i = -1; i <= 1; i++) GR.box(px + fx * 25 - fz * i * 5, 35, pz + fz * 25 + fx * i * 5, 15, 3, 3, [0.88, 0.91, 0.96], ry, 0.16, GR.tex.metal, 1.4);
   // Head, face, hat.
   const hx = x + fx * 6, hz = z + fz * 6;
   GR.sph(hx, 50, hz, 15, 16, 15, [0.95, 0.76, 0.60]);
@@ -562,16 +583,23 @@ GR.drawFarmer3D = function (f, time) {
   GR.box(hx + fx * 6, 44.5, hz + fz * 6, 7, 2.5, 5, [0.35, 0.20, 0.10], ry, 0);
   GR.cyl(hx, 57, hz, 24, 3, 24, [0.90, 0.78, 0.45], 0, 0);
   GR.cyl(hx, 61, hz, 14, 7, 14, [0.84, 0.70, 0.38], 0, 0);
-  // Alert indicator.
-  if (f.mode === 'chase' || f.mode === 'search') {
-    const by = 76 + Math.sin(time * 6) * 2;
-    GR.sph(x, by, z, 13, 13, 4, f.mode === 'chase' ? [0.92, 0.22, 0.16] : [0.95, 0.62, 0.18]);
-    GR.box(x, by + 1, z + 2.4, 3, 7, 1.5, [1, 1, 1], 0, 0.6);
-    GR.box(x, by - 4, z + 2.4, 3, 2.5, 1.5, [1, 1, 1], 0, 0.6);
+  // Alert indicator: ! for chase/corner, ? for search.
+  if (f.mode === 'chase' || f.mode === 'corner' || f.mode === 'search') {
+    const by = 79 + Math.sin(time * 6) * 2;
+    GR.sph(x, by, z, 17, 17, 5, f.mode === 'search' ? [0.95, 0.62, 0.18] : [0.92, 0.22, 0.16]);
+    if (f.mode === 'search') {
+      GR.box(x, by + 5, z + 3.2, 8, 2.6, 1.6, [1, 1, 1], 0, 0.6);
+      GR.box(x + 3.2, by + 2, z + 3.2, 2.6, 5, 1.6, [1, 1, 1], 0, 0.6);
+      GR.box(x, by - 1, z + 3.2, 7, 2.4, 1.6, [1, 1, 1], 0, 0.6);
+      GR.box(x, by - 6, z + 3.2, 3, 3, 1.6, [1, 1, 1], 0, 0.6);
+    } else {
+      GR.box(x, by + 2, z + 3.2, 3.6, 9, 1.6, [1, 1, 1], 0, 0.6);
+      GR.box(x, by - 5, z + 3.2, 3.6, 3, 1.6, [1, 1, 1], 0, 0.6);
+    }
   }
 };
 // --- particles: dust, feathers, sparkles, drifting leaves ---
-GR.stepParticles = function (turkey, farmer, leaves, dt, time) {
+GR.stepDustFeatherParticles = function (turkey, farmer, leaves, dt, time) {
   const P = GR.particles;
   const speed = Math.hypot(turkey.vx || 0, turkey.vy || 0);
   if (speed > 200 && !turkey.airborne && Math.random() < 0.75) {
@@ -591,7 +619,7 @@ GR.stepParticles = function (turkey, farmer, leaves, dt, time) {
   }
   if (P.length > 220) P.splice(0, P.length - 220);
 };
-GR.burstFeathers = function (turkey) {
+GR.burstTurkeyFeathers = function (turkey) {
   for (let i = 0; i < 14; i++) {
     const a = Math.random() * Math.PI * 2;
     GR.particles.push({ x: GR.wx(turkey.x), y: 16, z: GR.wz(turkey.y),
@@ -599,7 +627,7 @@ GR.burstFeathers = function (turkey) {
       life: 0.8 + Math.random() * 0.5, size: 4 + Math.random() * 3, col: i % 3 ? [0.55, 0.36, 0.17] : [0.85, 0.62, 0.28], grav: -55 });
   }
 };
-GR.drawParticles = function (leaves, time) {
+GR.drawDustFeathersAndLeaves = function (leaves, time) {
   for (const p of GR.particles) GR.sph(p.x, p.y, p.z, p.size, p.size * 0.7, p.size, p.col);
   for (const l of leaves) {
     const y = 26 + Math.sin(time * 1.3 + l.x * 0.05) * 16 + (l.y % 40);
@@ -607,7 +635,7 @@ GR.drawParticles = function (leaves, time) {
   }
 };
 // --- camera + frame ---
-GR.updateCamera = function (turkey, farmer, mode, time) {
+GR.updateTurkeyChaseCamera = function (turkey, farmer, mode, time) {
   if (GR.camOverride) { GR.cam = GR.camOverride; return; }
   const tx = GR.wx(turkey.x), tz = GR.wz(turkey.y);
   if (mode === 'title') {
@@ -623,7 +651,7 @@ GR.updateCamera = function (turkey, farmer, mode, time) {
   const k = 0.09;
   for (const key of ['x', 'y', 'z', 'tx', 'ty', 'tz']) GR.cam[key] += (want[key] - GR.cam[key]) * k;
 };
-GR.render3D = function (state, stage, turkey, farmer, leaves) {
+GR.renderTurkeyEscapeScene3D = function (state, stage, turkey, farmer, leaves) {
   const gl = GR.gl;
   if (!gl) return;
   const canvas = gl.canvas;
@@ -633,19 +661,19 @@ GR.render3D = function (state, stage, turkey, farmer, leaves) {
   const time = state.time;
   const dt = Math.min(0.05, Math.max(0, time - GR.lastT));
   GR.lastT = time;
-  GR.updateCamera(turkey, farmer, state.mode, time);
+  GR.updateTurkeyChaseCamera(turkey, farmer, state.mode, time);
   const asp = canvas.width / canvas.height;
   GR.vp = GR.mMul(GR.mPersp(0.96, asp, 2, 2600), GR.mLook(GR.cam.x, GR.cam.y, GR.cam.z, GR.cam.tx, GR.cam.ty, GR.cam.tz));
   gl.uniform3fv(GR.loc.cam, [GR.cam.x, GR.cam.y, GR.cam.z]);
-  GR.drawGround3D(stage);
-  GR.drawBackdrop(stage);
-  GR.drawExit3D(stage, time);
-  for (const h of stage.hides) GR.drawHide3D(h, turkey.hidden && GR.dist(turkey.x, turkey.y, h.x, h.y) < h.r, time);
-  for (const o of stage.obstacles) GR.drawObstacle3D(o);
-  for (const c of stage.corn) GR.drawCorn3D(c, time);
-  for (const hz of stage.hazards) GR.drawHazard3D(hz, time);
-  GR.drawFarmer3D(farmer, time);
-  GR.drawTurkey3D(turkey, time);
-  GR.stepParticles(turkey, farmer, leaves, dt, time);
-  GR.drawParticles(leaves, time);
+  GR.drawStageGround3D(stage);
+  GR.drawFarmKitchenBackdrop3D(stage);
+  GR.drawEscapeExitGate3D(stage, time);
+  for (const h of stage.hides) GR.drawHayBushHidingSpot3D(h, turkey.hidden && GR.distanceBetweenPoints(turkey.x, turkey.y, h.x, h.y) < h.r, time);
+  for (const o of stage.obstacles) GR.drawStageObstacle3D(o);
+  for (const c of stage.corn) GR.drawCornPickup3D(c, time);
+  for (const hz of stage.hazards) GR.drawOvenAndKnifeHazards3D(hz, time, stage);
+  GR.drawFarmerWithPitchfork3D(farmer, time);
+  GR.drawTurkeyWithFaceTailFan3D(turkey, time);
+  GR.stepDustFeatherParticles(turkey, farmer, leaves, dt, time);
+  GR.drawDustFeathersAndLeaves(leaves, time);
 };

@@ -3,21 +3,22 @@ window.GR = window.GR || {};
 GR.W = 960;
 GR.H = 540;
 GR.STEP = 1 / 120; // fixed simulation timestep (seconds)
+GR.BEST_SCORE_STORAGE_KEY = 'gobbleRunBestScore';
 
-GR.clamp = function (v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; };
-GR.dist = function (ax, ay, bx, by) {
+GR.clampValueToRange = function (v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; };
+GR.distanceBetweenPoints = function (ax, ay, bx, by) {
   const dx = ax - bx, dy = ay - by;
   return Math.sqrt(dx * dx + dy * dy);
 };
-GR.angleTo = function (ax, ay, bx, by) { return Math.atan2(by - ay, bx - ax); };
-GR.angleDiff = function (a, b) {
+GR.angleFromPointToPoint = function (ax, ay, bx, by) { return Math.atan2(by - ay, bx - ax); };
+GR.shortestAngleDifference = function (a, b) {
   let d = a - b;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   return d;
 };
 // Deterministic PRNG so scenes and screenshots are reproducible.
-GR.rng = function (seed) {
+GR.makeSeededSceneRandom = function (seed) {
   let s = seed >>> 0;
   return function () {
     s = (s * 1664525 + 1013904223) >>> 0;

@@ -1,10 +1,19 @@
 // Stage layouts: farmyard -> barn -> farmhouse kitchen -> woods escape.
 // Each stage: solid obstacles, hiding spots, corn, hazards, exit gate.
 window.GR = window.GR || {};
+// Difficulty ramp: every later stage makes the farmer faster, sharper-eyed,
+// longer-searching and quicker to cut off the exit; knives sweep faster too.
+GR.STAGE_DIFFICULTY_RAMP = [
+  { label: 'Warm-up', farmerBaseSpeed: 104, farmerChaseSpeed: 188, visionRange: 215, visionHalfAngle: 0.50, searchSeconds: 2.6, cornerExitDistance: 170, knifeSpeed: 1.30, ovenDangerRadius: 46 },
+  { label: 'Rising', farmerBaseSpeed: 118, farmerChaseSpeed: 204, visionRange: 232, visionHalfAngle: 0.55, searchSeconds: 3.0, cornerExitDistance: 185, knifeSpeed: 1.45, ovenDangerRadius: 48 },
+  { label: 'Hard', farmerBaseSpeed: 132, farmerChaseSpeed: 220, visionRange: 248, visionHalfAngle: 0.60, searchSeconds: 3.4, cornerExitDistance: 200, knifeSpeed: 1.60, ovenDangerRadius: 52 },
+  { label: 'Final run', farmerBaseSpeed: 146, farmerChaseSpeed: 236, visionRange: 264, visionHalfAngle: 0.65, searchSeconds: 3.8, cornerExitDistance: 215, knifeSpeed: 1.75, ovenDangerRadius: 54 }
+];
 GR.STAGES = [
   {
     name: 'Stage 1: The Farmyard',
     ground: 'yard',
+    difficulty: GR.STAGE_DIFFICULTY_RAMP[0],
     turkeyStart: { x: 90, y: 270 },
     farmerStart: { x: 860, y: 120 },
     exit: { x: 920, y: 250, w: 34, h: 90, label: 'TO BARN' },
@@ -25,6 +34,7 @@ GR.STAGES = [
   {
     name: 'Stage 2: Inside the Barn',
     ground: 'barn',
+    difficulty: GR.STAGE_DIFFICULTY_RAMP[1],
     turkeyStart: { x: 80, y: 460 },
     farmerStart: { x: 880, y: 90 },
     exit: { x: 920, y: 60, w: 34, h: 90, label: 'TO HOUSE' },
@@ -46,6 +56,7 @@ GR.STAGES = [
   {
     name: 'Stage 3: The Farmhouse Kitchen',
     ground: 'kitchen',
+    difficulty: GR.STAGE_DIFFICULTY_RAMP[2],
     turkeyStart: { x: 80, y: 270 },
     farmerStart: { x: 500, y: 270 },
     exit: { x: 920, y: 250, w: 34, h: 90, label: 'TO WOODS' },
@@ -61,13 +72,14 @@ GR.STAGES = [
     ],
     corn: [{ x: 360, y: 270 }, { x: 560, y: 180 }, { x: 760, y: 270 }, { x: 140, y: 120 }],
     hazards: [
-      { x: 840, y: 90, kind: 'oven', phase: 0 },
+      { x: 820, y: 235, kind: 'oven', phase: 0 },
       { x: 470, y: 270, kind: 'knife', phase: 1.5 }
     ]
   },
   {
     name: 'Stage 4: Run for the Woods',
     ground: 'woods',
+    difficulty: GR.STAGE_DIFFICULTY_RAMP[3],
     turkeyStart: { x: 70, y: 270 },
     farmerStart: { x: 300, y: 270 },
     exit: { x: 920, y: 220, w: 34, h: 110, label: 'FREEDOM' },
