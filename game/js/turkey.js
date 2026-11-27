@@ -1,10 +1,11 @@
-// The turkey: movement, sprint stamina, hiding, corn pickup, collisions.
+// The turkey: movement, sprint stamina, hiding, gobble lure, corn pickup.
 window.GR = window.GR || {};
 GR.makePlayerTurkey = function (stage) {
   return {
     x: stage.turkeyStart.x, y: stage.turkeyStart.y,
     vx: 0, vy: 0, angle: 0, r: 16,
     stamina: 1, hidden: false, runPhase: 0, stepTimer: 0,
+    moving: false, sprinting: false, gobbleCooldown: 0, gobblePulse: 0,
     feathers: 3, jumpZ: 0, jumpVz: 0, airborne: false
   };
 };
@@ -31,6 +32,10 @@ GR.updateTurkeyMovementJumpAndHiding = function (t, input, stage, dt) {
     }
   }
   const moving = Math.abs(t.vx) + Math.abs(t.vy) > 1;
+  t.moving = moving;
+  t.sprinting = sprinting;
+  t.gobbleCooldown = Math.max(0, t.gobbleCooldown - dt);
+  t.gobblePulse = Math.max(0, t.gobblePulse - dt);
   if (moving) {
     t.runPhase += dt * (sprinting ? 16 : 11);
     t.stepTimer -= dt;
@@ -54,6 +59,25 @@ GR.updateTurkeyMovementJumpAndHiding = function (t, input, stage, dt) {
     }
   }
   return sprinting;
+};
+GR.tryTurkeyGobbleLure = function (t, f, state) {
+  if (t.gobbleCooldown > 0 || t.airborne) return false;
+  t.gobbleCooldown = 4;
+  t.gobblePulse = 0.7;
+  t.stamina = GR.clampValueToRange(t.stamina - 0.16, 0, 1);
+  GR.audio.playTurkeyGobble();
+  const heardDistance = GR.distanceBetweenPoints(f.x, f.y, t.x, t.y);
+  const farmerLockedOn = f.mode === 'chase' || f.mode === 'corner';
+  const canLureFarmer = heardDistance < 380 && (!farmerLockedOn || t.hidden || heardDistance > 190);
+  if (canLureFarmer) {
+    f.noiseTarget = { x: t.x, y: t.y };
+    f.mode = 'investigate';
+    f.investigateTimer = 2.4;
+    f.alert = Math.max(f.alert, 0.5);
+    state.message = 'Gobble lure! He heard that.';
+    state.messageTimer = 0.9;
+  }
+  return true;
 };
 GR.collectCornPickups = function (t, stage, state) {
   for (const c of stage.corn) {

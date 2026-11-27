@@ -15,6 +15,8 @@ GR.drawFarmerAlertFeedback = function (ctx, farmer) {
   let fill = 'rgba(120,24,14,0.9)';
   if (farmer.mode === 'chase') label = 'SPOTTED!';
   else if (farmer.mode === 'corner') { label = 'CUT OFF!'; fill = 'rgba(128,62,10,0.92)'; }
+  else if (farmer.mode === 'suspicious') { label = 'SUSPICIOUS'; fill = 'rgba(128,74,10,0.92)'; }
+  else if (farmer.mode === 'investigate') { label = 'HEARD GOBBLE'; fill = 'rgba(92,58,12,0.9)'; }
   else if (farmer.mode === 'search') { label = 'SEARCHING...'; fill = 'rgba(92,58,12,0.9)'; }
   if (!label) return;
   GR.drawHudPanel(ctx, GR.W / 2 - 82, 76, 164, 30, fill);
@@ -106,9 +108,9 @@ GR.drawTitleScreenWithBestScore = function (ctx, time, state) {
   GR.drawHudPanel(ctx, GR.W / 2 - 170, 402, 340, 38, 'rgba(38,20,7,0.82)');
   ctx.font = 'bold 20px Georgia'; ctx.fillStyle = '#ffd98a';
   ctx.fillText('Best score: ' + (state ? state.bestScore || 0 : 0), GR.W / 2, 427);
-  GR.drawHudPanel(ctx, GR.W / 2 - 300, 452, 600, 40, 'rgba(38,20,7,0.82)');
-  ctx.font = 'bold 16px Georgia'; ctx.fillStyle = '#fff3d6';
-  ctx.fillText('Move WASD/arrows · Sprint Shift · Jump Space · Hide in hay · Pause P', GR.W / 2, 478);
+  GR.drawHudPanel(ctx, GR.W / 2 - 360, 452, 720, 40, 'rgba(38,20,7,0.82)');
+  ctx.font = 'bold 15px Georgia'; ctx.fillStyle = '#fff3d6';
+  ctx.fillText('Move WASD/arrows · Sprint Shift · Jump Space · Gobble E/click · Hide in hay', GR.W / 2, 478);
   ctx.font = 'bold 24px Georgia'; ctx.fillStyle = '#fff3d6';
   if (Math.sin(time * 3) > -0.3) ctx.fillText('Press ENTER or click to start', GR.W / 2, 522);
 };
@@ -121,17 +123,18 @@ GR.drawEscapedOrCaughtEndScreen = function (ctx, state, won) {
   ctx.fillText(won ? 'ESCAPED!' : 'CAUGHT!', GR.W / 2 + 4, 196);
   ctx.fillStyle = '#fff3d6';
   ctx.fillText(won ? 'ESCAPED!' : 'CAUGHT!', GR.W / 2, 190);
-  GR.drawHudPanel(ctx, GR.W / 2 - 250, 222, 500, 176, 'rgba(38,20,7,0.88)');
+  GR.drawHudPanel(ctx, GR.W / 2 - 250, 214, 500, 196, 'rgba(38,20,7,0.88)');
   ctx.font = '20px Georgia'; ctx.fillStyle = '#ffe9bd';
-  ctx.fillText(won ? 'The turkey reached the woods. Dinner is cancelled.' : 'The farmer wins this Thanksgiving.', GR.W / 2, 258);
+  ctx.fillText(won ? 'The turkey reached the woods. Dinner is cancelled.' : 'The farmer wins this Thanksgiving.', GR.W / 2, 250);
   ctx.font = 'bold 30px Georgia'; ctx.fillStyle = '#fff3d6';
-  ctx.fillText('Final score: ' + state.score, GR.W / 2, 300);
+  ctx.fillText('Final score: ' + state.score, GR.W / 2, 292);
   ctx.font = 'bold 21px Georgia'; ctx.fillStyle = '#ffd98a';
-  ctx.fillText((state.newBest ? 'New best score: ' : 'Best score: ') + (state.bestScore || 0), GR.W / 2, 330);
+  ctx.fillText((state.newBest ? 'New best score: ' : 'Best score: ') + (state.bestScore || 0), GR.W / 2, 322);
   ctx.font = '19px Georgia'; ctx.fillStyle = '#ffe9bd';
-  ctx.fillText('Corn: ' + state.corn + '   ·   Stages cleared: ' + state.stagesCleared + ' of 4', GR.W / 2, 362);
+  ctx.fillText('Corn: ' + state.corn + '   ·   Stages cleared: ' + state.stagesCleared + ' of 4', GR.W / 2, 352);
+  ctx.fillText('Near misses: ' + (state.nearMisses || 0) + '   ·   Time: ' + Math.round(state.runTime || 0) + 's', GR.W / 2, 382);
   ctx.font = 'bold 22px Georgia'; ctx.fillStyle = '#fff3d6';
-  ctx.fillText('Press ENTER or click to play again', GR.W / 2, 432);
+  ctx.fillText('Press ENTER or click to play again', GR.W / 2, 440);
 };
 GR.drawPauseMenu = function (ctx) {
   ctx.fillStyle = 'rgba(30,16,5,0.55)'; ctx.fillRect(0, 0, GR.W, GR.H);

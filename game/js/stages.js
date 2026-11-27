@@ -16,6 +16,7 @@ GR.STAGES = [
     difficulty: GR.STAGE_DIFFICULTY_RAMP[0],
     turkeyStart: { x: 90, y: 270 },
     farmerStart: { x: 860, y: 120 },
+    patrol: [{ x: 200, y: 140 }, { x: 760, y: 140 }, { x: 760, y: 430 }, { x: 200, y: 430 }],
     exit: { x: 920, y: 250, w: 34, h: 90, label: 'TO BARN' },
     obstacles: [
       { x: 300, y: 90, w: 150, h: 26, kind: 'fence' },
@@ -37,6 +38,7 @@ GR.STAGES = [
     difficulty: GR.STAGE_DIFFICULTY_RAMP[1],
     turkeyStart: { x: 80, y: 460 },
     farmerStart: { x: 880, y: 90 },
+    patrol: [{ x: 160, y: 120 }, { x: 760, y: 120 }, { x: 820, y: 430 }, { x: 300, y: 470 }, { x: 180, y: 300 }],
     exit: { x: 920, y: 60, w: 34, h: 90, label: 'TO HOUSE' },
     obstacles: [
       { x: 220, y: 200, w: 180, h: 30, kind: 'stall' },
@@ -59,6 +61,7 @@ GR.STAGES = [
     difficulty: GR.STAGE_DIFFICULTY_RAMP[2],
     turkeyStart: { x: 80, y: 270 },
     farmerStart: { x: 500, y: 270 },
+    patrol: [{ x: 180, y: 270 }, { x: 500, y: 180 }, { x: 800, y: 270 }, { x: 500, y: 390 }],
     exit: { x: 920, y: 250, w: 34, h: 90, label: 'TO WOODS' },
     obstacles: [
       { x: 260, y: 120, w: 200, h: 34, kind: 'counter' },
@@ -82,6 +85,7 @@ GR.STAGES = [
     difficulty: GR.STAGE_DIFFICULTY_RAMP[3],
     turkeyStart: { x: 70, y: 270 },
     farmerStart: { x: 300, y: 270 },
+    patrol: [{ x: 180, y: 140 }, { x: 420, y: 420 }, { x: 620, y: 160 }, { x: 800, y: 400 }],
     exit: { x: 920, y: 220, w: 34, h: 110, label: 'FREEDOM' },
     obstacles: [
       { x: 260, y: 90, w: 26, h: 150, kind: 'fence' },
