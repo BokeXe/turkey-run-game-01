@@ -1,4 +1,5 @@
-// The turkey: movement, sprint stamina, hiding, gobble lure, corn pickup.
+// The turkey: movement, sprint stamina, hiding, gobble lure, corn and
+// golden corn pickups, pumpkin bounce pads, and wiggling out of a net.
 window.GR = window.GR || {};
 GR.makePlayerTurkey = function (stage) {
   return {
@@ -6,12 +7,14 @@ GR.makePlayerTurkey = function (stage) {
     vx: 0, vy: 0, angle: 0, r: 16,
     stamina: 1, hidden: false, runPhase: 0, stepTimer: 0,
     moving: false, sprinting: false, gobbleCooldown: 0, gobblePulse: 0,
-    feathers: 3, jumpZ: 0, jumpVz: 0, airborne: false
+    feathers: 3, jumpZ: 0, jumpVz: 0, airborne: false, netSlowTimer: 0
   };
 };
 GR.updateTurkeyMovementJumpAndHiding = function (t, input, stage, dt) {
-  const sprinting = input.sprint && t.stamina > 0.02 && (input.mx !== 0 || input.my !== 0);
-  const speed = sprinting ? 265 : 165;
+  t.netSlowTimer = Math.max(0, (t.netSlowTimer || 0) - dt);
+  const netted = t.netSlowTimer > 0;
+  const sprinting = !netted && input.sprint && t.stamina > 0.02 && (input.mx !== 0 || input.my !== 0);
+  const speed = (sprinting ? 265 : 165) * (netted ? 0.42 : 1);
   t.stamina = GR.clampValueToRange(t.stamina + (sprinting ? -0.34 : 0.22) * dt, 0, 1);
   const len = Math.hypot(input.mx, input.my) || 1;
   t.vx = (input.mx / len) * speed * (input.mx || input.my ? 1 : 0);
@@ -87,6 +90,41 @@ GR.collectCornPickups = function (t, stage, state) {
       state.corn += 1;
       t.stamina = GR.clampValueToRange(t.stamina + 0.25, 0, 1);
       GR.audio.playCornPickupChime();
+    }
+  }
+};
+// One golden corn per stage, parked somewhere risky: worth 150 points and
+// a full stamina refill, so detouring for it is a real choice under chase.
+GR.collectGoldenCornPickup = function (t, stage, state) {
+  const g = stage.goldenCorn;
+  if (!g || g.taken) return;
+  if (GR.distanceBetweenPoints(t.x, t.y, g.x, g.y) < 27) {
+    g.taken = true;
+    state.score += 150;
+    state.goldenCorn = (state.goldenCorn || 0) + 1;
+    t.stamina = 1;
+    state.message = 'Golden corn! +150';
+    state.messageTimer = 1.1;
+    GR.audio.playGoldenCornFanfare();
+  }
+};
+// Pumpkin pads launch the turkey into a high hop: enough to clear the
+// sweeping knife, break a grab, or hop a fence line mid-chase.
+GR.bounceTurkeyOnPumpkinPads = function (t, stage, state, dt) {
+  for (const p of stage.pumpkins || []) {
+    p.bounceCooldown = Math.max(0, (p.bounceCooldown || 0) - dt);
+    if (p.bounceCooldown > 0 || t.airborne) continue;
+    const speedNow = Math.hypot(t.vx, t.vy);
+    if (speedNow > 40 && GR.distanceBetweenPoints(t.x, t.y, p.x, p.y) < p.r + 8) {
+      p.bounceCooldown = 0.9;
+      t.airborne = true;
+      t.jumpVz = 450;
+      t.netSlowTimer = 0;
+      state.score += 10;
+      state.message = 'Pumpkin bounce! +10';
+      state.messageTimer = 0.8;
+      GR.audio.playPumpkinBounce();
+      return;
     }
   }
 };

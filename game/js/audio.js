@@ -1,4 +1,5 @@
-// Procedural WebAudio sounds: gobbles, footsteps, alarm, win jingle.
+// Procedural WebAudio sounds: gobbles, footsteps, alarm, dog barks,
+// pumpkin bounces, net throws and the win jingle.
 window.GR = window.GR || {};
 GR.audio = (function () {
   let ctx = null, muted = false;
@@ -31,6 +32,11 @@ GR.audio = (function () {
     playCaughtSting: function () { playProceduralTone(320, 0.5, 'sawtooth', 0.12, 80); },
     playStageClearJingle: function () { playProceduralTone(523, 0.12, 'triangle', 0.1); playProceduralTone(659, 0.12, 'triangle', 0.1); playProceduralTone(784, 0.2, 'triangle', 0.1); },
     playEscapeFanfare: function () { playProceduralTone(523, 0.15, 'triangle', 0.12); playProceduralTone(659, 0.15, 'triangle', 0.12); playProceduralTone(784, 0.15, 'triangle', 0.12); playProceduralTone(1046, 0.35, 'triangle', 0.12); },
+    playFarmDogBark: function () { playProceduralTone(210, 0.07, 'square', 0.09, 130); playProceduralTone(190, 0.07, 'square', 0.08, 120); },
+    playPumpkinBounce: function () { playProceduralTone(180, 0.16, 'sine', 0.12, 620); },
+    playGoldenCornFanfare: function () { playProceduralTone(784, 0.09, 'triangle', 0.11); playProceduralTone(988, 0.09, 'triangle', 0.11); playProceduralTone(1319, 0.18, 'triangle', 0.12); },
+    playNetThrowWhoosh: function () { playProceduralTone(640, 0.18, 'triangle', 0.05, 210); },
+    playNettedThud: function () { playProceduralTone(140, 0.2, 'sawtooth', 0.1, 70); },
     playFootstepTick: function () { playProceduralTone(120, 0.03, 'sine', 0.02, 90); }
   };
 })();

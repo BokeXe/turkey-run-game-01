@@ -1,5 +1,6 @@
 // HUD overlay (2D canvas over the 3D scene): chunky panels, big numerals,
-// feather lives, stamina and alert meters; title / pause / end screens.
+// feather lives, stamina and alert meters, combo and dog/net warnings;
+// title / pause / end screens.
 window.GR = window.GR || {};
 GR.drawHudPanel = function (ctx, x, y, w, h, fill) {
   ctx.fillStyle = fill || 'rgba(38,20,7,0.88)';
@@ -37,7 +38,30 @@ GR.drawHiddenTurkeyFeedback = function (ctx, turkey) {
   ctx.fillText('HIDDEN IN COVER', GR.W / 2, 133);
   ctx.textAlign = 'left';
 };
-GR.drawScoreFeathersAndAlertHud = function (ctx, state, stage, turkey, farmer) {
+GR.drawDogAndNetWarningFeedback = function (ctx, state, turkey, farmer, dog) {
+  let label = '';
+  let fill = 'rgba(92,58,12,0.92)';
+  if (turkey.netSlowTimer > 0) { label = 'NETTED!'; fill = 'rgba(120,24,14,0.92)'; }
+  else if (farmer.net && farmer.net.state === 'flying') { label = 'NET INCOMING!'; fill = 'rgba(128,62,10,0.92)'; }
+  else if (dog && dog.barkPulse > 0) { label = 'DOG BARKING!'; fill = 'rgba(128,62,10,0.92)'; }
+  else if (dog && dog.mode === 'sniff') label = 'DOG HAS YOUR SCENT';
+  if (!label) return;
+  const y = turkey.hidden ? 148 : 112;
+  GR.drawHudPanel(ctx, GR.W / 2 - 105, y, 210, 30, fill);
+  ctx.fillStyle = '#ffe9bd'; ctx.font = 'bold 16px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText(label, GR.W / 2, y + 21);
+  ctx.textAlign = 'left';
+};
+GR.drawNearMissComboFeedback = function (ctx, state) {
+  if (!state.combo || state.combo < 2) return;
+  GR.drawHudPanel(ctx, 12, 76, 196, 34, 'rgba(122,58,8,0.92)');
+  ctx.fillStyle = '#fff3d6'; ctx.font = 'bold 19px Georgia'; ctx.textAlign = 'left';
+  ctx.fillText('COMBO x' + state.combo, 26, 99);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(140, 88, 56, 8);
+  ctx.fillStyle = '#ffb35c';
+  ctx.fillRect(140, 88, 56 * GR.clampValueToRange(state.comboTimer / 4, 0, 1), 8);
+};
+GR.drawScoreFeathersAndAlertHud = function (ctx, state, stage, turkey, farmer, dog) {
   ctx.textAlign = 'left';
   // Score panel
   GR.drawHudPanel(ctx, 12, 10, 196, 58);
@@ -55,6 +79,10 @@ GR.drawScoreFeathersAndAlertHud = function (ctx, state, stage, turkey, farmer) {
   ctx.fillText(String(state.corn), 260, 52);
   ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 13px Georgia';
   ctx.fillText('CORN', 260, 30);
+  if (state.goldenCorn > 0) {
+    ctx.fillStyle = '#ffe873'; ctx.font = 'bold 15px Georgia';
+    ctx.fillText('★' + state.goldenCorn, 308, 52);
+  }
   // Stage panel
   GR.drawHudPanel(ctx, 356, 10, 248, 58);
   ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 13px Georgia';
@@ -85,6 +113,8 @@ GR.drawScoreFeathersAndAlertHud = function (ctx, state, stage, turkey, farmer) {
   ctx.fillRect(848, 47, 86 * farmer.alert, 9);
   GR.drawFarmerAlertFeedback(ctx, farmer);
   GR.drawHiddenTurkeyFeedback(ctx, turkey);
+  GR.drawDogAndNetWarningFeedback(ctx, state, turkey, farmer, dog);
+  GR.drawNearMissComboFeedback(ctx, state);
   if (state.messageTimer > 0) {
     ctx.font = 'bold 24px Georgia'; ctx.textAlign = 'center';
     const w = Math.max(360, ctx.measureText(state.message).width + 60);
@@ -107,40 +137,42 @@ GR.drawTitleScreenWithBestScore = function (ctx, time, state) {
   ctx.fillText('The Great Thanksgiving Escape', GR.W / 2 + 2, 160);
   ctx.fillStyle = '#ffd98a';
   ctx.fillText('The Great Thanksgiving Escape', GR.W / 2, 158);
-  GR.drawHudPanel(ctx, GR.W / 2 - 320, 178, 640, 66, 'rgba(38,20,7,0.82)');
+  GR.drawHudPanel(ctx, GR.W / 2 - 330, 178, 660, 42, 'rgba(38,20,7,0.82)');
   ctx.font = '17px Georgia'; ctx.fillStyle = '#ffe9bd';
-  ctx.fillText('Thanksgiving is tomorrow. The farmer has the oven on. You are the turkey.', GR.W / 2, 205);
-  ctx.fillText('Cross 4 stages, hide in hay and bushes, grab corn, reach the woods.', GR.W / 2, 229);
-  GR.drawHudPanel(ctx, GR.W / 2 - 170, 402, 340, 38, 'rgba(38,20,7,0.82)');
-  ctx.font = 'bold 20px Georgia'; ctx.fillStyle = '#ffd98a';
-  ctx.fillText('Best score: ' + (state ? state.bestScore || 0 : 0), GR.W / 2, 427);
-  GR.drawHudPanel(ctx, GR.W / 2 - 360, 452, 720, 40, 'rgba(38,20,7,0.82)');
+  ctx.fillText('Thanksgiving is tomorrow. The oven is on. You are the turkey — run!', GR.W / 2, 205);
+  GR.drawHudPanel(ctx, GR.W / 2 - 380, 452, 760, 40, 'rgba(38,20,7,0.82)');
   ctx.font = 'bold 15px Georgia'; ctx.fillStyle = '#fff3d6';
-  ctx.fillText('Move WASD/arrows · Sprint Shift · Jump Space · Gobble E/click · Hide in hay', GR.W / 2, 478);
+  ctx.fillText('Move WASD · Sprint Shift · Jump Space · Gobble E · Hide in hay · Bounce pumpkins', GR.W / 2, 470);
+  ctx.font = 'bold 14px Georgia'; ctx.fillStyle = '#ffd98a';
+  ctx.fillText('Best score: ' + (state ? state.bestScore || 0 : 0), GR.W / 2, 487);
   ctx.font = 'bold 24px Georgia'; ctx.fillStyle = '#fff3d6';
   if (Math.sin(time * 3) > -0.3) ctx.fillText('Press ENTER or click to start', GR.W / 2, 522);
 };
 GR.drawEscapedOrCaughtEndScreen = function (ctx, state, won) {
-  ctx.fillStyle = won ? 'rgba(34,58,18,0.45)' : 'rgba(70,20,12,0.5)';
+  ctx.fillStyle = won ? 'rgba(34,58,18,0.32)' : 'rgba(70,20,12,0.42)';
   ctx.fillRect(0, 0, GR.W, GR.H);
+  // Results sit on the left so the turkey stays in full view on the right.
   ctx.textAlign = 'center';
-  ctx.font = 'bold 76px Georgia';
+  ctx.font = 'bold 72px Georgia';
   ctx.fillStyle = 'rgba(40,18,4,0.85)';
-  ctx.fillText(won ? 'ESCAPED!' : 'CAUGHT!', GR.W / 2 + 4, 196);
+  ctx.fillText(won ? 'ESCAPED!' : 'CAUGHT!', 254, 132);
   ctx.fillStyle = '#fff3d6';
-  ctx.fillText(won ? 'ESCAPED!' : 'CAUGHT!', GR.W / 2, 190);
-  GR.drawHudPanel(ctx, GR.W / 2 - 250, 214, 500, 196, 'rgba(38,20,7,0.88)');
-  ctx.font = '20px Georgia'; ctx.fillStyle = '#ffe9bd';
-  ctx.fillText(won ? 'The turkey reached the woods. Dinner is cancelled.' : 'The farmer wins this Thanksgiving.', GR.W / 2, 250);
-  ctx.font = 'bold 30px Georgia'; ctx.fillStyle = '#fff3d6';
-  ctx.fillText('Final score: ' + state.score, GR.W / 2, 292);
-  ctx.font = 'bold 21px Georgia'; ctx.fillStyle = '#ffd98a';
-  ctx.fillText((state.newBest ? 'New best score: ' : 'Best score: ') + (state.bestScore || 0), GR.W / 2, 322);
-  ctx.font = '19px Georgia'; ctx.fillStyle = '#ffe9bd';
-  ctx.fillText('Corn: ' + state.corn + '   ·   Stages cleared: ' + state.stagesCleared + ' of 4', GR.W / 2, 352);
-  ctx.fillText('Near misses: ' + (state.nearMisses || 0) + '   ·   Time: ' + Math.round(state.runTime || 0) + 's', GR.W / 2, 382);
-  ctx.font = 'bold 22px Georgia'; ctx.fillStyle = '#fff3d6';
-  ctx.fillText('Press ENTER or click to play again', GR.W / 2, 440);
+  ctx.fillText(won ? 'ESCAPED!' : 'CAUGHT!', 250, 126);
+  GR.drawHudPanel(ctx, 40, 152, 420, 238, 'rgba(38,20,7,0.88)');
+  ctx.font = '18px Georgia'; ctx.fillStyle = '#ffe9bd';
+  ctx.fillText(won ? 'The turkey reached the woods.' : 'The farmer wins this Thanksgiving.', 250, 186);
+  ctx.fillText(won ? 'Dinner is cancelled.' : 'The oven wins this round.', 250, 210);
+  ctx.font = 'bold 32px Georgia'; ctx.fillStyle = '#fff3d6';
+  ctx.fillText('Final score: ' + state.score, 250, 252);
+  ctx.font = 'bold 20px Georgia'; ctx.fillStyle = '#ffd98a';
+  ctx.fillText((state.newBest ? 'New best score: ' : 'Best score: ') + (state.bestScore || 0), 250, 282);
+  ctx.font = '18px Georgia'; ctx.fillStyle = '#ffe9bd';
+  ctx.fillText('Corn: ' + state.corn + '   ·   Golden: ' + (state.goldenCorn || 0), 250, 314);
+  ctx.fillText('Stages cleared: ' + state.stagesCleared + ' of 4', 250, 340);
+  ctx.fillText('Near misses: ' + (state.nearMisses || 0) + '   ·   Best combo: x' + (state.bestCombo || 0), 250, 366);
+  ctx.font = 'bold 21px Georgia'; ctx.fillStyle = '#fff3d6';
+  ctx.fillText('Press ENTER or click to play again', 250, 440);
+  ctx.textAlign = 'left';
 };
 GR.drawPauseMenu = function (ctx) {
   ctx.fillStyle = 'rgba(30,16,5,0.55)'; ctx.fillRect(0, 0, GR.W, GR.H);

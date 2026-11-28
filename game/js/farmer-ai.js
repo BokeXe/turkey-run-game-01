@@ -1,6 +1,7 @@
 // The farmer: patrol -> suspicious -> chase -> search -> corner, plus a
-// gobble-noise investigation. His vision cone is blocked by obstacles and
-// broken when the turkey hides; detection builds instead of snapping on.
+// gobble-noise investigation and a thrown net that slows a turkey it lands
+// on. His vision cone is blocked by obstacles and broken when the turkey
+// hides; detection builds instead of snapping on.
 window.GR = window.GR || {};
 GR.makeFarmerChaseSearchCornerAI = function (stage, stageIndex) {
   const difficulty = stage.difficulty || GR.STAGE_DIFFICULTY_RAMP[stageIndex] || GR.STAGE_DIFFICULTY_RAMP[0];
@@ -20,8 +21,54 @@ GR.makeFarmerChaseSearchCornerAI = function (stage, stageIndex) {
     visionRange: difficulty.visionRange, visionHalfAngle: difficulty.visionHalfAngle,
     searchSeconds: difficulty.searchSeconds,
     cornerExitDistance: difficulty.cornerExitDistance,
+    netCooldownSeconds: difficulty.netCooldownSeconds || 999,
+    netCooldown: 3.5,
+    net: { state: 'idle', x: 0, y: 0, fromX: 0, fromY: 0, t: 0, landTimer: 0 },
     runPhase: 0
   };
+};
+// The net: telegraphed by its target ring while it flies, so a jump or a
+// sharp turn dodges it. Landing on the turkey tangles it for a moment;
+// hay cover and a high hop both beat the throw.
+GR.updateFarmerNetThrow = function (f, t, stage, dt, state) {
+  const net = f.net;
+  f.netCooldown = Math.max(0, f.netCooldown - dt);
+  if (net.state === 'flying') {
+    net.t += dt / 0.75;
+    if (net.t >= 1) {
+      net.state = 'landed';
+      net.landTimer = 1.15;
+      const landedOnTurkey = GR.distanceBetweenPoints(net.x, net.y, t.x, t.y) < 48 && t.jumpZ < 18 && !t.hidden;
+      if (landedOnTurkey) {
+        t.netSlowTimer = 1.4;
+        state.message = 'Netted! Wiggle free!';
+        state.messageTimer = 1.0;
+        GR.audio.playNettedThud();
+      } else {
+        state.message = 'The net missed!';
+        state.messageTimer = 0.7;
+      }
+    }
+    return;
+  }
+  if (net.state === 'landed') {
+    net.landTimer -= dt;
+    if (net.landTimer <= 0) {
+      net.state = 'idle';
+      f.netCooldown = f.netCooldownSeconds;
+    }
+    return;
+  }
+  const dist = GR.distanceBetweenPoints(f.x, f.y, t.x, t.y);
+  const chasing = f.mode === 'chase' || f.mode === 'corner';
+  if (chasing && f.netCooldown <= 0 && dist > 115 && dist < 340 && GR.farmerCanSeeTurkey(f, t, stage)) {
+    net.state = 'flying';
+    net.t = 0;
+    net.fromX = f.x; net.fromY = f.y;
+    net.x = GR.clampValueToRange(t.x + t.vx * 0.5, 30, GR.W - 30);
+    net.y = GR.clampValueToRange(t.y + t.vy * 0.5, 62, GR.H - 30);
+    GR.audio.playNetThrowWhoosh();
+  }
 };
 GR.farmerSightLineHitsObstacle = function (ax, ay, bx, by, r) {
   // Sampled line-of-sight test against one rectangle.
@@ -198,6 +245,7 @@ GR.updateFarmerChaseSearchAndCorner = function (f, t, stage, dt, state) {
   } else if (f.mode === 'patrol') {
     GR.farmerPatrolStage(f, stage, dt);
   }
+  GR.updateFarmerNetThrow(f, t, stage, dt, state);
   // Catch: touching the turkey costs a feather (a high jump breaks the grab).
   if (GR.distanceBetweenPoints(f.x, f.y, t.x, t.y) < f.r + t.r - 2 && t.jumpZ < 14) {
     state.caughtFlash = 0.6;
