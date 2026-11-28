@@ -122,6 +122,7 @@ GR.farmerNextStepHitsObstacle = function (f, x, y, stage) {
   return false;
 };
 GR.moveFarmerTowardTarget = function (f, tx, ty, speed, dt, stage) {
+  speed = speed * (f.bellSpeedBoost || 1);
   const desiredAngle = GR.angleFromPointToPoint(f.x, f.y, tx, ty);
   const offsets = [0, -0.45, 0.45, -0.9, 0.9, -1.35, 1.35];
   let bestAngle = desiredAngle;

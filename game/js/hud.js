@@ -115,6 +115,7 @@ GR.drawScoreFeathersAndAlertHud = function (ctx, state, stage, turkey, farmer, d
   GR.drawHiddenTurkeyFeedback(ctx, turkey);
   GR.drawDogAndNetWarningFeedback(ctx, state, turkey, farmer, dog);
   GR.drawNearMissComboFeedback(ctx, state);
+  GR.drawEscapeRouteAndDinnerBellHud(ctx, state, stage, turkey);
   if (state.messageTimer > 0) {
     ctx.font = 'bold 24px Georgia'; ctx.textAlign = 'center';
     const w = Math.max(360, ctx.measureText(state.message).width + 60);
@@ -168,7 +169,7 @@ GR.drawEscapedOrCaughtEndScreen = function (ctx, state, won) {
   ctx.fillText((state.newBest ? 'New best score: ' : 'Best score: ') + (state.bestScore || 0), 250, 282);
   ctx.font = '18px Georgia'; ctx.fillStyle = '#ffe9bd';
   ctx.fillText('Corn: ' + state.corn + '   ·   Golden: ' + (state.goldenCorn || 0), 250, 314);
-  ctx.fillText('Stages cleared: ' + state.stagesCleared + ' of 4', 250, 340);
+  ctx.fillText('Stages cleared: ' + state.stagesCleared + ' of 4   ·   Bells beaten: ' + (state.bellsBeaten || 0), 250, 340);
   ctx.fillText('Near misses: ' + (state.nearMisses || 0) + '   ·   Best combo: x' + (state.bestCombo || 0), 250, 366);
   ctx.font = 'bold 21px Georgia'; ctx.fillStyle = '#fff3d6';
   ctx.fillText('Press ENTER or click to play again', 250, 440);

@@ -37,7 +37,7 @@ window.GR = window.GR || {};
     mode: 'title', score: 0, corn: 0, goldenCorn: 0, stagesCleared: 0,
     stageIndex: 0, time: 0, runTime: 0, stageTime: 0, nearMisses: 0, gobbles: 0,
     combo: 0, comboTimer: 0, bestCombo: 0,
-    stageFeatherLost: false,
+    stageFeatherLost: false, bellRung: false, bellsBeaten: 0,
     message: '', messageTimer: 0, caughtFlash: 0,
     bestScore: loadPersistentBestScore(), newBest: false
   };
@@ -52,6 +52,7 @@ window.GR = window.GR || {};
     dog = GR.makeFarmDogSniffAndChaseAI(stage, i);
     state.stageTime = 0;
     state.stageFeatherLost = false;
+    state.bellRung = false;
     state.message = stage.name;
     state.messageTimer = 2.2;
     const rnd = GR.makeSeededSceneRandom(100 + i);
@@ -61,7 +62,7 @@ window.GR = window.GR || {};
     }
   }
   function restartTurkeyRun() {
-    state.score = 0; state.corn = 0; state.goldenCorn = 0; state.stagesCleared = 0; state.feathers = 3; state.newBest = false;
+    state.score = 0; state.corn = 0; state.goldenCorn = 0; state.stagesCleared = 0; state.feathers = 3; state.newBest = false; state.bellsBeaten = 0;
     state.runTime = 0; state.nearMisses = 0; state.gobbles = 0;
     state.combo = 0; state.comboTimer = 0; state.bestCombo = 0;
     loadEscapeStage(0);
@@ -153,6 +154,7 @@ window.GR = window.GR || {};
     if (state.mode !== 'play') return;
     state.runTime += dt;
     state.stageTime += dt;
+    GR.updateDinnerBellPressure(state, stage, farmer, dog);
     const input = readKeyboardInput();
     GR.updateTurkeyMovementJumpAndHiding(turkey, input, stage, dt);
     GR.bounceTurkeyOnPumpkinPads(turkey, stage, state, dt);
@@ -170,7 +172,7 @@ window.GR = window.GR || {};
       state.stagesCleared += 1;
       let clearBonus = 200;
       if (!state.stageFeatherLost) clearBonus += 50;
-      if (state.stageTime < 35) clearBonus += 25;
+      if (!state.bellRung) { clearBonus += 25; state.bellsBeaten += 1; }
       state.score += clearBonus;
       GR.audio.playStageClearJingle();
       if (state.stageIndex >= GR.STAGES.length - 1) {
@@ -207,18 +209,18 @@ window.GR = window.GR || {};
     if (name === 'title') {
       restartTurkeyRun(); loadEscapeStage(0); state.mode = 'title';
       state.bestScore = Math.max(state.bestScore, 1240);
-      turkey.x = 480; turkey.y = 365; turkey.angle = 0.9; turkey.runPhase = 2;
-      farmer.x = 670; farmer.y = 360; farmer.angle = 2.7; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 1;
-      GR.camOverride = { x: -60, y: 125, z: 340, tx: 20, ty: 18, tz: 30 };
+      turkey.x = 455; turkey.y = 382; turkey.angle = 0.72; turkey.runPhase = 2;
+      farmer.x = 655; farmer.y = 348; farmer.angle = 2.75; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 1;
+      GR.camOverride = { x: -40, y: 145, z: 300, tx: 5, ty: 20, tz: 35 };
       return;
     }
     if (name === 'end') {
       restartTurkeyRun(); loadEscapeStage(3);
-      turkey.x = 705; turkey.y = 365; turkey.angle = 2.05; turkey.runPhase = 3; turkey.jumpZ = 20; turkey.airborne = true;
-      farmer.x = 680; farmer.y = 200; farmer.angle = 0.4; farmer.mode = 'patrol'; farmer.alert = 0; farmer.runPhase = 1;
-      if (dog) { dog.x = 820; dog.y = 330; dog.angle = 2.9; dog.mode = 'patrol'; dog.runPhase = 1; }
+      turkey.x = 715; turkey.y = 390; turkey.angle = 2.45; turkey.runPhase = 3; turkey.jumpZ = 26; turkey.airborne = true;
+      farmer.x = 635; farmer.y = 205; farmer.angle = 0.4; farmer.mode = 'patrol'; farmer.alert = 0; farmer.runPhase = 1;
+      if (dog) { dog.x = 850; dog.y = 330; dog.angle = 2.9; dog.mode = 'patrol'; dog.runPhase = 1; }
       state.score = 1240; state.corn = 13; state.goldenCorn = 3; state.stagesCleared = 4; state.messageTimer = 0;
-      state.nearMisses = 7; state.bestCombo = 4; state.runTime = 112;
+      state.nearMisses = 7; state.bestCombo = 4; state.runTime = 112; state.bellsBeaten = 3;
       state.bestScore = 1240; state.newBest = true;
       state.mode = 'end'; state.won = true;
       const rnd = GR.makeSeededSceneRandom(7);
@@ -230,18 +232,18 @@ window.GR = window.GR || {};
           col: i % 3 ? [0.85, 0.62, 0.28] : [0.96, 0.80, 0.40], grav: 0
         });
       }
-      GR.camOverride = { x: 90, y: 135, z: 335, tx: 150, ty: 20, tz: 10 };
+      GR.camOverride = { x: 80, y: 122, z: 285, tx: 170, ty: 20, tz: 18 };
       return;
     }
     if (name === 'barn') {
       // Barn stealth: the turkey crouches visible at the hay bale's edge
       // while the farmer searches with a "?" and the dog sniffs closer.
       restartTurkeyRun(); loadEscapeStage(1);
-      turkey.x = 300; turkey.y = 402; turkey.angle = 0.9; turkey.runPhase = 1; turkey.vx = 0; turkey.vy = 0; turkey.stamina = 0.8; turkey.hidden = true;
-      farmer.x = 455; farmer.y = 345; farmer.angle = 2.6; farmer.mode = 'search'; farmer.alert = 0.55; farmer.lastSeen = { x: 360, y: 410 }; farmer.runPhase = 2;
-      if (dog) { dog.x = 400; dog.y = 440; dog.angle = -2.76; dog.mode = 'sniff'; dog.alert = 0.55; dog.runPhase = 2; }
-      state.score = 380; state.corn = 4; state.goldenCorn = 1; state.messageTimer = 0;
-      GR.camOverride = { x: -360, y: 130, z: 260, tx: -70, ty: 14, tz: 50 };
+      turkey.x = 300; turkey.y = 400; turkey.angle = 0.85; turkey.runPhase = 1; turkey.vx = 0; turkey.vy = 0; turkey.stamina = 0.8; turkey.hidden = true;
+      farmer.x = 445; farmer.y = 340; farmer.angle = 2.55; farmer.mode = 'search'; farmer.alert = 0.55; farmer.lastSeen = { x: 360, y: 410 }; farmer.runPhase = 2;
+      if (dog) { dog.x = 390; dog.y = 438; dog.angle = -2.7; dog.mode = 'sniff'; dog.alert = 0.55; dog.runPhase = 2; }
+      state.score = 380; state.corn = 4; state.goldenCorn = 1; state.messageTimer = 0; state.stageTime = 12;
+      GR.camOverride = { x: -340, y: 122, z: 245, tx: -95, ty: 16, tz: 75 };
       return;
     }
     if (name === 'yard') {
@@ -258,13 +260,13 @@ window.GR = window.GR || {};
     // carving knife raised, dog barking behind, open oven glowing right.
     restartTurkeyRun(); loadEscapeStage(2);
     state.time = 2.15;
-    turkey.x = 530; turkey.y = 270; turkey.angle = 0.55; turkey.runPhase = 3; turkey.jumpZ = 34; turkey.airborne = true; turkey.vx = 250; turkey.vy = 120; turkey.stamina = 0.6; turkey.sprinting = true;
-    farmer.x = 425; farmer.y = 250; farmer.angle = 0.1; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
-    farmer.net = { state: 'flying', x: 520, y: 300, fromX: 425, fromY: 250, t: 0.6, landTimer: 0 };
-    if (dog) { dog.x = 350; dog.y = 270; dog.angle = 0.4; dog.mode = 'chase'; dog.alert = 1; dog.barkPulse = 0.5; dog.runPhase = 2; }
-    state.score = 690; state.corn = 7; state.goldenCorn = 1; state.messageTimer = 0;
+    turkey.x = 545; turkey.y = 292; turkey.angle = 0.16; turkey.runPhase = 3; turkey.jumpZ = 42; turkey.airborne = true; turkey.vx = 250; turkey.vy = 120; turkey.stamina = 0.6; turkey.sprinting = true;
+    farmer.x = 420; farmer.y = 262; farmer.angle = 0.08; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
+    farmer.net = { state: 'flying', x: 535, y: 312, fromX: 420, fromY: 262, t: 0.62, landTimer: 0 };
+    if (dog) { dog.x = 398; dog.y = 315; dog.angle = 0.15; dog.mode = 'chase'; dog.alert = 1; dog.barkPulse = 0.5; dog.runPhase = 2; }
+    state.score = 690; state.corn = 7; state.goldenCorn = 1; state.messageTimer = 0; state.stageTime = 18;
     state.combo = 3; state.comboTimer = 3; state.bestCombo = 3;
-    GR.camOverride = { x: -10, y: 135, z: 280, tx: 70, ty: 16, tz: -15 };
+    GR.camOverride = { x: -5, y: 122, z: 248, tx: 92, ty: 17, tz: -8 };
   }
   if (shot) {
     document.getElementById('hint').style.display = 'none';

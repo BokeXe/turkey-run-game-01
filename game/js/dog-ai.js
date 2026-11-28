@@ -21,6 +21,7 @@ GR.makeFarmDogSniffAndChaseAI = function (stage, stageIndex) {
   };
 };
 GR.moveFarmDogTowardTarget = function (dog, tx, ty, speed, dt, stage) {
+  speed = speed * (dog.bellSpeedBoost || 1);
   const desiredAngle = GR.angleFromPointToPoint(dog.x, dog.y, tx, ty);
   const offsets = [0, -0.5, 0.5, -1.0, 1.0];
   let bestAngle = desiredAngle;

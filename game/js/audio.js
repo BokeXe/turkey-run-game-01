@@ -31,6 +31,7 @@ GR.audio = (function () {
     playSpottedAlarm: function () { playProceduralTone(196, 0.22, 'sawtooth', 0.1, 392); },
     playCaughtSting: function () { playProceduralTone(320, 0.5, 'sawtooth', 0.12, 80); },
     playStageClearJingle: function () { playProceduralTone(523, 0.12, 'triangle', 0.1); playProceduralTone(659, 0.12, 'triangle', 0.1); playProceduralTone(784, 0.2, 'triangle', 0.1); },
+    playDinnerBellChime: function () { playProceduralTone(1175, 0.16, 'triangle', 0.12, 880); playProceduralTone(880, 0.22, 'triangle', 0.10, 660); },
     playEscapeFanfare: function () { playProceduralTone(523, 0.15, 'triangle', 0.12); playProceduralTone(659, 0.15, 'triangle', 0.12); playProceduralTone(784, 0.15, 'triangle', 0.12); playProceduralTone(1046, 0.35, 'triangle', 0.12); },
     playFarmDogBark: function () { playProceduralTone(210, 0.07, 'square', 0.09, 130); playProceduralTone(190, 0.07, 'square', 0.08, 120); },
     playPumpkinBounce: function () { playProceduralTone(180, 0.16, 'sine', 0.12, 620); },

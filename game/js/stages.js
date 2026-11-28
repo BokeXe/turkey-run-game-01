@@ -6,10 +6,10 @@ window.GR = window.GR || {};
 // longer-searching and quicker to cut off the exit; knives sweep faster,
 // the dog runs quicker and the farmer's net comes out more often.
 GR.STAGE_DIFFICULTY_RAMP = [
-  { label: 'Warm-up', farmerBaseSpeed: 104, farmerChaseSpeed: 188, visionRange: 215, visionHalfAngle: 0.50, searchSeconds: 2.6, cornerExitDistance: 170, knifeSpeed: 1.30, ovenDangerRadius: 46, dogSpeed: 150, netCooldownSeconds: 999 },
-  { label: 'Rising', farmerBaseSpeed: 118, farmerChaseSpeed: 204, visionRange: 232, visionHalfAngle: 0.55, searchSeconds: 3.0, cornerExitDistance: 185, knifeSpeed: 1.45, ovenDangerRadius: 48, dogSpeed: 166, netCooldownSeconds: 9 },
-  { label: 'Hard', farmerBaseSpeed: 132, farmerChaseSpeed: 220, visionRange: 248, visionHalfAngle: 0.60, searchSeconds: 3.4, cornerExitDistance: 200, knifeSpeed: 1.60, ovenDangerRadius: 52, dogSpeed: 180, netCooldownSeconds: 7 },
-  { label: 'Final run', farmerBaseSpeed: 146, farmerChaseSpeed: 236, visionRange: 264, visionHalfAngle: 0.65, searchSeconds: 3.8, cornerExitDistance: 215, knifeSpeed: 1.75, ovenDangerRadius: 54, dogSpeed: 194, netCooldownSeconds: 5.5 }
+  { label: 'Warm-up', farmerBaseSpeed: 104, farmerChaseSpeed: 188, visionRange: 215, visionHalfAngle: 0.50, searchSeconds: 2.6, cornerExitDistance: 170, knifeSpeed: 1.30, ovenDangerRadius: 46, dogSpeed: 150, netCooldownSeconds: 999, parSeconds: 36 },
+  { label: 'Rising', farmerBaseSpeed: 118, farmerChaseSpeed: 204, visionRange: 232, visionHalfAngle: 0.55, searchSeconds: 3.0, cornerExitDistance: 185, knifeSpeed: 1.45, ovenDangerRadius: 48, dogSpeed: 166, netCooldownSeconds: 9, parSeconds: 42 },
+  { label: 'Hard', farmerBaseSpeed: 132, farmerChaseSpeed: 220, visionRange: 248, visionHalfAngle: 0.60, searchSeconds: 3.4, cornerExitDistance: 200, knifeSpeed: 1.60, ovenDangerRadius: 52, dogSpeed: 180, netCooldownSeconds: 7, parSeconds: 46 },
+  { label: 'Final run', farmerBaseSpeed: 146, farmerChaseSpeed: 236, visionRange: 264, visionHalfAngle: 0.65, searchSeconds: 3.8, cornerExitDistance: 215, knifeSpeed: 1.75, ovenDangerRadius: 54, dogSpeed: 194, netCooldownSeconds: 5.5, parSeconds: 50 }
 ];
 GR.STAGES = [
   {

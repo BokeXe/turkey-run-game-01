@@ -14,10 +14,10 @@ GR.drawGlowingOvenWithHeatZone3D = function (hz, time) {
   GR.box(x, 83, z, 126, 10, 94, [0.22, 0.22, 0.26], 0, 0, GR.tex.metal, 0.7);
   GR.box(x, 38, z + 44, 82, 48, 4, [0.92, 0.30 + pulse * 0.14, 0.04], 0, 1.6 + pulse * 0.7);
   for (let i = -2; i <= 2; i++) {
-    const flame = 22 + Math.sin(time * 7 + i * 1.7) * 5.5;
-    GR.drawGeo(GR.geo.cone, GR.mModel(x + i * 15, 29 + flame * 0.32, z + 48, 0, 12, flame, 5), [1.0, 0.62 + pulse * 0.16, 0.12], 2.6);
-    GR.drawGeo(GR.geo.cone, GR.mModel(x + i * 15, 27 + flame * 0.22, z + 49, 0, 6, flame * 0.55, 3), [1.0, 0.88, 0.42], 2.8);
-    GR.sph(x + i * 15, 20, z + 48, 7, 4, 3, [1.0, 0.78, 0.22]);
+    const flame = 31 + Math.sin(time * 7 + i * 1.7) * 6.5;
+    GR.drawGeo(GR.geo.cone, GR.mModel(x + i * 15, 30 + flame * 0.34, z + 48, 0, 16, flame, 6), [1.0, 0.62 + pulse * 0.16, 0.12], 2.9);
+    GR.drawGeo(GR.geo.cone, GR.mModel(x + i * 15, 28 + flame * 0.24, z + 49, 0, 8, flame * 0.58, 4), [1.0, 0.88, 0.42], 3.1);
+    GR.sph(x + i * 15, 20, z + 48, 8, 5, 4, [1.0, 0.78, 0.22]);
   }
   // Open oven door dropped toward the floor, empty roasting pan inside:
   // the dinner this turkey is refusing to become.
@@ -622,10 +622,10 @@ GR.drawFarmDogSniffing3D = function (dog, time) {
   GR.drawGeo(GR.geo.box, GR.mModel(x - fx * 21, 20, z - fz * 21, ry + wag, 16, 4, 4, 0, 0.5), [0.62, 0.44, 0.24], 0);
   const hx = x + fx * 22, hz = z + fz * 22, hy = sniffing ? 10 : 19;
   GR.sph(hx, hy, hz, 17, 15, 15, [0.78, 0.58, 0.33]);
-  GR.box(hx + fx * 10, hy - 2, hz + fz * 10, 13, 7, 8, [0.92, 0.84, 0.68], ry, 0);
-  GR.sph(hx + fx * 16, hy - 1, hz + fz * 16, 4.5, 4.5, 4.5, [0.08, 0.06, 0.05]);
-  GR.drawGeo(GR.geo.box, GR.mModel(hx - fz * 7, hy + 6, hz + fx * 7, ry, 6, 12, 3, 0, dog.mode === 'chase' ? 0.7 : 0.25), [0.40, 0.26, 0.13], 0);
-  GR.drawGeo(GR.geo.box, GR.mModel(hx + fz * 7, hy + 6, hz - fx * 7, ry, 6, 12, 3, 0, dog.mode === 'chase' ? -0.7 : -0.25), [0.40, 0.26, 0.13], 0);
+  GR.box(hx + fx * 12, hy - 2, hz + fz * 12, 17, 8, 9, [0.92, 0.84, 0.68], ry, 0);
+  GR.sph(hx + fx * 20, hy - 1, hz + fz * 20, 5, 5, 5, [0.08, 0.06, 0.05]);
+  GR.drawGeo(GR.geo.box, GR.mModel(hx - fz * 7, hy + 7, hz + fx * 7, ry, 7, 15, 3.5, 0, dog.mode === 'chase' ? 0.7 : 0.25), [0.34, 0.20, 0.09], 0);
+  GR.drawGeo(GR.geo.box, GR.mModel(hx + fz * 7, hy + 7, hz - fx * 7, ry, 7, 15, 3.5, 0, dog.mode === 'chase' ? -0.7 : -0.25), [0.34, 0.20, 0.09], 0);
   GR.sph(hx + fx * 5 - fz * 5, hy + 3, hz + fz * 5 + fx * 5, 2.6, 2.6, 2.6, [0.08, 0.06, 0.05]);
   GR.sph(hx + fx * 5 + fz * 5, hy + 3, hz + fz * 5 - fx * 5, 2.6, 2.6, 2.6, [0.08, 0.06, 0.05]);
   GR.cyl(hx - fx * 6, hy - 3, hz - fz * 6, 13, 4, 13, [0.78, 0.20, 0.14], ry, 0.6);
@@ -709,7 +709,7 @@ GR.drawTurkeyWithBandedTailFan3D = function (t, time) {
     const a = ry + i * 0.24;
     const fx = x - Math.cos(t.angle) * 19 - Math.sin(t.angle) * i * 6.4;
     const fz = z - Math.sin(t.angle) * 19 + Math.cos(t.angle) * i * 6.4;
-    const featherH = 40 - Math.abs(i) * 2.4;
+    const featherH = 46 - Math.abs(i) * 2.6;
     GR.drawGeo(GR.geo.box, GR.mModel(fx, baseY + 16 + (4 - Math.abs(i)) * 1.1, fz, a, 8.5, featherH, 2.6, -0.30, i * 0.13), i % 2 ? [0.40, 0.24, 0.11] : [0.55, 0.34, 0.16], 0);
     GR.drawGeo(GR.geo.box, GR.mModel(fx - Math.cos(t.angle) * 5, baseY + 16 + featherH * 0.36, fz - Math.sin(t.angle) * 5, a, 8.5, 5, 2.8, -0.30, i * 0.13), [0.24, 0.14, 0.06], 0);
     GR.sph(fx - Math.cos(t.angle) * 7, baseY + 20 + featherH * 0.42, fz - Math.sin(t.angle) * 7, 5.5, 6, 2.8, [0.90, 0.72, 0.38], a);
@@ -723,7 +723,7 @@ GR.drawTurkeyWithBandedTailFan3D = function (t, time) {
   GR.box(x - fx2 * (lp * 0.4 - 3) + fz2 * 6, 1.6 + jump * 0.9, z - fz2 * (lp * 0.4 - 3) - fx2 * 6, 9, 2, 7, [0.90, 0.55, 0.18], ry, 0);
   // Body: long feathered body with a pale breast, large enough to read
   // as a bird (not a ball) when the contact sheet shrinks it.
-  GR.sph(x, baseY, z, 54 * squash, 37 / squash, 37, [0.48, 0.31, 0.15], ry);
+  GR.sph(x, baseY, z, 58 * squash, 39 / squash, 39, [0.48, 0.31, 0.15], ry);
   GR.sph(x - fx2 * 4, baseY + 7, z - fz2 * 4, 38, 25, 30, [0.60, 0.40, 0.19], ry);
   GR.sph(x + fx2 * 10, baseY - 2, z + fz2 * 10, 26, 22, 24, [0.72, 0.54, 0.30], ry);
   GR.sph(x + fx2 * 16, baseY + 5, z + fz2 * 16, 18, 16, 18, [0.58, 0.39, 0.19], ry);
@@ -752,7 +752,7 @@ GR.drawTurkeyWithBandedTailFan3D = function (t, time) {
   GR.cyl(hx - fx2 * 7, baseY + 10, hz - fz2 * 7, 11, 19, 11, [0.36, 0.44, 0.58], ry, 0.5);
   GR.sph(hx - fx2 * 9, baseY + 6, hz - fz2 * 9, 15, 12, 15, [0.52, 0.36, 0.18], ry);
   GR.sph(hx, baseY + 20, hz, 16, 15, 15, [0.38, 0.47, 0.62]);
-  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 12, baseY + 18.5, hz + fz2 * 12, ry, 19, 8.5, 8.5, 0, -Math.PI / 2 - 0.18), [0.98, 0.62, 0.14], 0.10);
+  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 13, baseY + 18.5, hz + fz2 * 13, ry, 22, 9.5, 9.5, 0, -Math.PI / 2 - 0.18), [0.98, 0.62, 0.14], 0.12);
   GR.sph(hx + fx2 * 8, baseY + 24, hz + fz2 * 8, 3.6, 10, 3.6, [0.86, 0.18, 0.14]);
   GR.sph(hx + fx2 * 6, baseY + 11, hz + fz2 * 6, 8, 15, 8, [0.86, 0.18, 0.14]);
   GR.sph(hx - fz2 * 6, baseY + 22, hz + fx2 * 6, 4.8, 4.8, 4.8, [0.95, 0.90, 0.78]);
@@ -817,9 +817,9 @@ GR.drawFarmerWithCarvingKnife3D = function (f, time) {
   const px = x + fx * 24 - fz * 12, pz = z + fz * 24 + fx * 12;
   GR.box(px, handY, pz, 14, 5, 5.5, [0.35, 0.19, 0.07], ry, 0, GR.tex.wood);
   GR.sph(px + fx * 3, handY + 2.6, pz + fz * 3, 2.2, 2.2, 2.2, [0.88, 0.90, 0.94]);
-  GR.drawGeo(GR.geo.box, GR.mModel(px + fx * 27, handY + 5, pz + fz * 27, ry, 44, 14, 2.4, 0, lunging ? -0.30 : 0.15), [0.84, 0.88, 0.94], 0.22, GR.tex.metal, 1.6);
-  GR.drawGeo(GR.geo.box, GR.mModel(px + fx * 27, handY - 2, pz + fz * 27, ry, 44, 2.2, 2.8, 0, lunging ? -0.30 : 0.15), [1.0, 1.0, 1.0], 0.36, GR.tex.metal, 1.8);
-  GR.drawGeo(GR.geo.box, GR.mModel(px + fx * 53, handY + 1, pz + fz * 53, ry, 14, 9, 2.2, 0, -0.55), [0.90, 0.93, 0.97], 0.26, GR.tex.metal, 1.7);
+  GR.drawGeo(GR.geo.box, GR.mModel(px + fx * 31, handY + 6, pz + fz * 31, ry, 54, 17, 2.6, 0, lunging ? -0.30 : 0.15), [0.84, 0.88, 0.94], 0.24, GR.tex.metal, 1.6);
+  GR.drawGeo(GR.geo.box, GR.mModel(px + fx * 31, handY - 2, pz + fz * 31, ry, 54, 2.4, 3.0, 0, lunging ? -0.30 : 0.15), [1.0, 1.0, 1.0], 0.38, GR.tex.metal, 1.8);
+  GR.drawGeo(GR.geo.box, GR.mModel(px + fx * 63, handY + 1, pz + fz * 63, ry, 16, 10, 2.4, 0, -0.55), [0.90, 0.93, 0.97], 0.28, GR.tex.metal, 1.7);
   // Head, face, hat.
   const hx = x + fx * 6, hz = z + fz * 6;
   GR.sph(hx, 50, hz, 15, 16, 15, [0.95, 0.76, 0.60]);
@@ -837,7 +837,7 @@ GR.drawFarmerWithCarvingKnife3D = function (f, time) {
   if (f.mode === 'chase' || f.mode === 'corner' || f.mode === 'search' || f.mode === 'suspicious' || f.mode === 'investigate') {
     const by = 82 + Math.sin(time * 6) * 2;
     const questioning = f.mode === 'search' || f.mode === 'suspicious' || f.mode === 'investigate';
-    GR.sph(x, by, z, 21, 21, 6, questioning ? [0.97, 0.60, 0.14] : [0.92, 0.22, 0.16]);
+    GR.sph(x, by, z, 24, 24, 6, questioning ? [0.97, 0.60, 0.14] : [0.92, 0.22, 0.16]);
     if (questioning) {
       GR.box(x, by + 6, z + 3.8, 9.5, 3, 1.8, [1, 1, 1], 0, 0.6);
       GR.box(x + 3.8, by + 2.4, z + 3.8, 3, 6, 1.8, [1, 1, 1], 0, 0.6);
@@ -919,6 +919,7 @@ GR.renderTurkeyEscapeScene3D = function (state, stage, turkey, farmer, leaves, d
   GR.drawStageGround3D(stage);
   GR.drawFarmKitchenBackdrop3D(stage);
   GR.drawEscapeExitGate3D(stage, time);
+  GR.drawEscapeRouteTrail3D(state, stage, turkey, time);
   for (const h of stage.hides) GR.drawHayBushHidingSpot3D(h, turkey.hidden && GR.distanceBetweenPoints(turkey.x, turkey.y, h.x, h.y) < h.r, time);
   for (const o of stage.obstacles) GR.drawStageObstacle3D(o);
   for (const c of stage.corn) GR.drawCornPickup3D(c, time);
