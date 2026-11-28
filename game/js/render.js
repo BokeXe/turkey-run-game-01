@@ -745,16 +745,17 @@ GR.drawTurkeyWithBandedTailFan3D = function (t, time) {
     GR.drawGeo(GR.geo.box, GR.mModel(x - fz2 * (21 + i * 2) - fx2 * (4 - i * 4), baseY + 2 - i, z + fx2 * (21 + i * 2) - fz2 * (4 - i * 4), ry, 13, 2.2, 4.5, 0, flap), [0.78, 0.55, 0.26], 0);
     GR.drawGeo(GR.geo.box, GR.mModel(x + fz2 * (21 + i * 2) - fx2 * (4 - i * 4), baseY + 2 - i, z - fx2 * (21 + i * 2) - fz2 * (4 - i * 4), ry, 13, 2.2, 4.5, 0, -flap), [0.78, 0.55, 0.26], 0);
   }
-  // Neck and head: small slate-blue head on a feathered neck, big orange
-  // beak, red snood and wattle, cream eye-rings with dark pupils. The
-  // head must read as a bird's face, never as one giant eyeball.
-  const hx = x + fx2 * 25, hz = z + fz2 * 25;
+  // Neck and head: slate-blue head on a feathered neck, oversized orange
+  // beak, red snood and wattle, cream eye-rings with dark pupils. Sized
+  // up so the face still reads as a bird's face at contact-sheet size,
+  // never as one giant eyeball.
+  const hx = x + fx2 * 26, hz = z + fz2 * 26;
   GR.cyl(hx - fx2 * 7, baseY + 10, hz - fz2 * 7, 11, 19, 11, [0.36, 0.44, 0.58], ry, 0.5);
   GR.sph(hx - fx2 * 9, baseY + 6, hz - fz2 * 9, 15, 12, 15, [0.52, 0.36, 0.18], ry);
-  GR.sph(hx, baseY + 20, hz, 16, 15, 15, [0.38, 0.47, 0.62]);
-  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 13, baseY + 18.5, hz + fz2 * 13, ry, 22, 9.5, 9.5, 0, -Math.PI / 2 - 0.18), [0.98, 0.62, 0.14], 0.12);
-  GR.sph(hx + fx2 * 8, baseY + 24, hz + fz2 * 8, 3.6, 10, 3.6, [0.86, 0.18, 0.14]);
-  GR.sph(hx + fx2 * 6, baseY + 11, hz + fz2 * 6, 8, 15, 8, [0.86, 0.18, 0.14]);
+  GR.sph(hx, baseY + 21, hz, 18.5, 17, 17, [0.40, 0.50, 0.66]);
+  GR.drawGeo(GR.geo.cone, GR.mModel(hx + fx2 * 15, baseY + 19, hz + fz2 * 15, ry, 26, 11, 11, 0, -Math.PI / 2 - 0.18), [1.0, 0.64, 0.12], 0.12);
+  GR.sph(hx + fx2 * 9, baseY + 25.5, hz + fz2 * 9, 4.2, 11.5, 4.2, [0.90, 0.16, 0.12]);
+  GR.sph(hx + fx2 * 7, baseY + 11, hz + fz2 * 7, 9.5, 17, 9.5, [0.90, 0.16, 0.12]);
   GR.sph(hx - fz2 * 6, baseY + 22, hz + fx2 * 6, 4.8, 4.8, 4.8, [0.95, 0.90, 0.78]);
   GR.sph(hx + fz2 * 6, baseY + 22, hz - fx2 * 6, 4.8, 4.8, 4.8, [0.95, 0.90, 0.78]);
   GR.sph(hx - fz2 * 6.8, baseY + 22, hz + fx2 * 6.8, 2.9, 2.9, 2.9, [0.06, 0.06, 0.06]);

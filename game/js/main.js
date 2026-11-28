@@ -236,14 +236,16 @@ window.GR = window.GR || {};
       return;
     }
     if (name === 'barn') {
-      // Barn stealth: the turkey crouches visible at the hay bale's edge
-      // while the farmer searches with a "?" and the dog sniffs closer.
+      // Barn stealth: the turkey crouches visible at the hay bale's edge,
+      // face turned three-quarter to the camera, while the farmer searches
+      // mid-frame with a "?" and the dog sniffs in from the right, clear of
+      // the turkey so all three read separately at thumbnail size.
       restartTurkeyRun(); loadEscapeStage(1);
-      turkey.x = 300; turkey.y = 400; turkey.angle = 0.85; turkey.runPhase = 1; turkey.vx = 0; turkey.vy = 0; turkey.stamina = 0.8; turkey.hidden = true;
-      farmer.x = 445; farmer.y = 340; farmer.angle = 2.55; farmer.mode = 'search'; farmer.alert = 0.55; farmer.lastSeen = { x: 360, y: 410 }; farmer.runPhase = 2;
-      if (dog) { dog.x = 390; dog.y = 438; dog.angle = -2.7; dog.mode = 'sniff'; dog.alert = 0.55; dog.runPhase = 2; }
+      turkey.x = 318; turkey.y = 388; turkey.angle = 0.95; turkey.runPhase = 1; turkey.vx = 0; turkey.vy = 0; turkey.stamina = 0.8; turkey.hidden = true;
+      farmer.x = 452; farmer.y = 332; farmer.angle = 2.45; farmer.mode = 'search'; farmer.alert = 0.55; farmer.lastSeen = { x: 360, y: 410 }; farmer.runPhase = 2;
+      if (dog) { dog.x = 556; dog.y = 356; dog.angle = -2.8; dog.mode = 'sniff'; dog.alert = 0.55; dog.runPhase = 2; }
       state.score = 380; state.corn = 4; state.goldenCorn = 1; state.messageTimer = 0; state.stageTime = 12;
-      GR.camOverride = { x: -340, y: 122, z: 245, tx: -95, ty: 16, tz: 75 };
+      GR.camOverride = { x: 72, y: 126, z: 302, tx: -108, ty: 16, tz: 48 };
       return;
     }
     if (name === 'yard') {
@@ -255,18 +257,21 @@ window.GR = window.GR || {};
       GR.camOverride = { x: -300, y: 115, z: 260, tx: -120, ty: 12, tz: 10 };
       return;
     }
-    // cover: the kitchen chase at its peak — turkey airborne over the
-    // sweeping knife and the net's target ring, farmer lunging with the
-    // carving knife raised, dog barking behind, open oven glowing right.
+    // cover: the kitchen chase at its peak, composed front-three-quarter
+    // so the turkey's face, beak and wattle read at thumbnail size: turkey
+    // airborne clear above the sweeping knife (not on the pumpkin), the
+    // farmer lunging behind-left, the net's target ring ahead of the
+    // turkey instead of over it, the dog small at back-left, and the open
+    // oven glowing at the right edge.
     restartTurkeyRun(); loadEscapeStage(2);
     state.time = 2.15;
-    turkey.x = 545; turkey.y = 292; turkey.angle = 0.16; turkey.runPhase = 3; turkey.jumpZ = 42; turkey.airborne = true; turkey.vx = 250; turkey.vy = 120; turkey.stamina = 0.6; turkey.sprinting = true;
-    farmer.x = 420; farmer.y = 262; farmer.angle = 0.08; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
-    farmer.net = { state: 'flying', x: 535, y: 312, fromX: 420, fromY: 262, t: 0.62, landTimer: 0 };
-    if (dog) { dog.x = 398; dog.y = 315; dog.angle = 0.15; dog.mode = 'chase'; dog.alert = 1; dog.barkPulse = 0.5; dog.runPhase = 2; }
+    turkey.x = 532; turkey.y = 314; turkey.angle = 0.48; turkey.runPhase = 3; turkey.jumpZ = 58; turkey.airborne = true; turkey.vx = 250; turkey.vy = 120; turkey.stamina = 0.6; turkey.sprinting = true;
+    farmer.x = 372; farmer.y = 212; farmer.angle = 0.45; farmer.mode = 'chase'; farmer.alert = 1; farmer.runPhase = 2;
+    farmer.net = { state: 'flying', x: 628, y: 338, fromX: 372, fromY: 212, t: 0.42, landTimer: 0 };
+    if (dog) { dog.x = 338; dog.y = 330; dog.angle = 0.40; dog.mode = 'chase'; dog.alert = 1; dog.barkPulse = 0.5; dog.runPhase = 2; }
     state.score = 690; state.corn = 7; state.goldenCorn = 1; state.messageTimer = 0; state.stageTime = 18;
     state.combo = 3; state.comboTimer = 3; state.bestCombo = 3;
-    GR.camOverride = { x: -5, y: 122, z: 248, tx: 92, ty: 17, tz: -8 };
+    GR.camOverride = { x: 218, y: 136, z: 288, tx: 42, ty: 14, tz: -28 };
   }
   if (shot) {
     document.getElementById('hint').style.display = 'none';
